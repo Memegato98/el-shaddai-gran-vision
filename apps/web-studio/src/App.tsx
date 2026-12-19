@@ -639,10 +639,16 @@ export const App: React.FC = () => {
         mimeType,
         videoBitsPerSecond: bitrateKbps * 1000,
       });
-      recorder.ondataavailable = async (e) => {
+      let chunkQueue = Promise.resolve();
+      recorder.ondataavailable = (e) => {
         if (e.data.size > 0) {
-          const buf = await e.data.arrayBuffer();
-          api.sendStreamChunk(buf);
+          const blob = e.data;
+          chunkQueue = chunkQueue
+            .then(async () => {
+              const buf = await blob.arrayBuffer();
+              api.sendStreamChunk(buf);
+            })
+            .catch(() => undefined);
         }
       };
       recorder.start(33);

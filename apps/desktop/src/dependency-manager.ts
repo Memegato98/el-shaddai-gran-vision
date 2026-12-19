@@ -30,8 +30,9 @@ export function ensureLocalBinInPath(): void {
 function getFfmpegVersion(): Promise<{ installed: boolean; version?: string; location?: string }> {
   ensureLocalBinInPath();
   const localExe = path.join(getLocalBinDir(), process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+  const bin = fs.existsSync(localExe) ? localExe : 'ffmpeg';
   return new Promise((resolve) => {
-    execFile('ffmpeg', ['-version'], { timeout: 4000 }, (err, stdout) => {
+    execFile(bin, ['-version'], { timeout: 4000, windowsHide: true }, (err, stdout) => {
       if (err) {
         resolve({ installed: false });
         return;

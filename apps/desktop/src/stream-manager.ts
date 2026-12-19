@@ -1,7 +1,9 @@
+import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import { execFile, spawn, type ChildProcessByStdio } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
-import { safeStorage } from 'electron';
+import { app, safeStorage } from 'electron';
 import type { StreamTarget } from '@el-shaddai/database';
 import type {
   EncoderInfo,
@@ -35,11 +37,31 @@ export function decryptStreamKey(storedKey: string): string {
   return storedKey;
 }
 
+function getFfmpegBinary(): string {
+  try {
+    const exeName = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+    const localBin = path.join(app.getPath('userData'), 'bin', exeName);
+    if (fs.existsSync(localBin)) return localBin;
+  } catch {
+    // Ignore if app is not ready
+  }
+  return 'ffmpeg';
+}
+
+function appendStreamLog(line: string): void {
+  try {
+    const logPath = path.join(app.getPath('userData'), 'stream.log');
+    fs.appendFileSync(logPath, `[${new Date().toISOString()}] ${line}\n`);
+  } catch {
+    // Ignore log write errors
+  }
+}
+
 function testEncoderWorks(encoder: HardwareEncoder): Promise<boolean> {
   if (encoder === 'libx264') return Promise.resolve(true);
   return new Promise((resolve) => {
     execFile(
-      'ffmpeg',
+      getFfmpegBinary(),
       [
         '-hide_banner',
         '-loglevel',
@@ -54,7 +76,7 @@ function testEncoderWorks(encoder: HardwareEncoder): Promise<boolean> {
         'null',
         '-',
       ],
-      { timeout: 3000 },
+      { timeout: 3000, windowsHide: true },
       (err) => resolve(!err)
     );
   });
@@ -62,7 +84,11 @@ function testEncoderWorks(encoder: HardwareEncoder): Promise<boolean> {
 
 export function detectHardwareEncoders(): Promise<EncoderInfo> {
   return new Promise((resolve) => {
-    execFile('ffmpeg', ['-hide_banner', '-encoders'], { timeout: 4000 }, async (err, stdout) => {
+    execFile(
+      getFfmpegBinary(),
+      ['-hide_banner', '-encoders'],
+      { timeout: 4000, windowsHide: true },
+      async (err, stdout) => {
       if (err) {
         resolve({
           ffmpegAvailable: false,
@@ -421,9 +447,16 @@ export class FfmpegStreamManager {
       ...outputArgs,
     ];
 
-    const proc = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
+    const ffmpegBin = getFfmpegBinary();
+    appendStreamLog(
+      `Spawning FFmpeg (${ffmpegBin}) encoder=${chosenEncoder} res=${options?.resolution || '1280x720'} fps=${fps} bitrate=${bitrateKbps}k targets=${enabled.length} reconnect=${isReconnect}`
+    );
+    const proc = spawn(ffmpegBin, args, {
+      stdio: ['pipe', 'ignore', 'pipe'],
+      windowsHide: true,
+    });
     this.proc = proc;
-    this.waitingForEbmlHeader = true;
+    this.waitingForEbmlHeader = isReconnect;
     this.startTime = Date.now();
     let lastStderrLine = '';
 
@@ -455,6 +488,7 @@ export class FfmpegStreamManager {
     proc.stderr.on('data', (chunk: Buffer) => {
       const text = chunk.toString();
       console.log('[FFMPEG]', text.trim());
+      appendStreamLog(`[FFMPEG] ${text.trim()}`);
       const lines = text
         .split(/\r?\n/)
         .map((l) => l.trim())
@@ -482,6 +516,7 @@ export class FfmpegStreamManager {
     });
 
     proc.on('error', (err) => {
+      appendStreamLog(`[ERROR] ${err.message}`);
       this.proc = null;
       this.state = {
         ...this.state,
@@ -492,6 +527,7 @@ export class FfmpegStreamManager {
     });
 
     proc.on('close', (code) => {
+      appendStreamLog(`[CLOSE] code=${code} lastStderr=${lastStderrLine}`);
       this.proc = null;
       const wasStreaming = this.state.isStreaming;
       const autoReconnect = this.lastOptions?.autoReconnect ?? true;
