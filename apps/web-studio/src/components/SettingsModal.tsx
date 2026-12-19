@@ -18,6 +18,7 @@ import type {
   EncoderRateControl,
   EncoderSpeedPreset,
   NetworkInterfaceInfo,
+  StreamCaptureEngine,
   SystemOptimizationReport,
 } from '../types/ipc';
 import { BrandIcon } from './BrandIcon';
@@ -122,6 +123,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [encoderPreset, setEncoderPreset] = useState<EncoderSpeedPreset>('ultrafast');
   const [keyintSec, setKeyintSec] = useState('2');
   const [encoderProfile, setEncoderProfile] = useState<EncoderProfile>('high');
+  const [captureEngine, setCaptureEngine] = useState<StreamCaptureEngine>('obs-raw');
+  const [lowLatencyMode, setLowLatencyMode] = useState(true);
+  const [dropThresholdMs, setDropThresholdMs] = useState('900');
   const [autoReconnect, setAutoReconnect] = useState(true);
   const [sampleRate, setSampleRate] = useState('48000');
   const [networkIp, setNetworkIp] = useState('auto');
@@ -158,6 +162,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setEncoderPreset((settings.encoder_preset as EncoderSpeedPreset) || 'ultrafast');
     setKeyintSec(settings.encoder_keyint_sec || '2');
     setEncoderProfile((settings.encoder_profile as EncoderProfile) || 'high');
+    setCaptureEngine((settings.stream_capture_engine as StreamCaptureEngine) || 'obs-raw');
+    setLowLatencyMode(settings.stream_low_latency !== 'false');
+    setDropThresholdMs(settings.stream_drop_threshold_ms || '900');
     setAutoReconnect(settings.stream_auto_reconnect !== 'false');
     setSampleRate(settings.audio_sample_rate || '48000');
     setNetworkIp(settings.network_interface_ip || 'auto');
@@ -218,6 +225,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         encoder_preset: encoderPreset,
         encoder_keyint_sec: keyintSec,
         encoder_profile: encoderProfile,
+        stream_capture_engine: captureEngine,
+        stream_low_latency: String(lowLatencyMode),
+        stream_drop_threshold_ms: dropThresholdMs,
         stream_auto_reconnect: String(autoReconnect),
         audio_sample_rate: sampleRate,
         network_interface_ip: networkIp,
@@ -478,6 +488,49 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <option value="main">Main</option>
                       <option value="baseline">Baseline (Máxima compatibilidad)</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                      Motor de Captura (Latencia)
+                    </label>
+                    <select
+                      value={captureEngine}
+                      onChange={(e) => setCaptureEngine(e.target.value as StreamCaptureEngine)}
+                      className="w-full rounded-lg border border-surface-gray/50 bg-midnight px-3 py-2 text-xs text-text-pure"
+                    >
+                      <option value="obs-raw">Directo OBS (Raw RGBA — Mínima Latencia)</option>
+                      <option value="webm-compat">WebM MediaRecorder (Compatibilidad)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                      Umbral Descarte Red OBS (ms)
+                    </label>
+                    <input
+                      type="number"
+                      min={200}
+                      max={5000}
+                      step={100}
+                      value={dropThresholdMs}
+                      onChange={(e) => setDropThresholdMs(e.target.value)}
+                      className="w-full rounded-lg border border-surface-gray/50 bg-midnight px-3 py-2 text-xs text-text-pure"
+                    />
+                  </div>
+                  <div className="col-span-2 flex items-center justify-between rounded-lg border border-surface-gray/40 bg-midnight/70 px-3 py-2">
+                    <div>
+                      <div className="text-[11px] font-semibold text-slate-200">
+                        Modo Baja Latencia OBS (TCP_NODELAY + Zero-Lookahead)
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        Desactiva algoritmo Nagle y lookahead para envío inmediato a Twitch/YT
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={lowLatencyMode}
+                      onChange={(e) => setLowLatencyMode(e.target.checked)}
+                      className="h-4 w-4 accent-accent-cyan"
+                    />
                   </div>
                   <div className="col-span-2 flex items-center justify-between rounded-lg border border-surface-gray/40 bg-midnight/70 px-3 py-2">
                     <div>

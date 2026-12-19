@@ -32,6 +32,7 @@ import type {
   HardwareEncoder,
   ProjectorPayload,
   ProjectorState,
+  StreamCaptureEngine,
   StreamState,
   SystemTelemetry,
   TallyState,
@@ -123,6 +124,7 @@ export const App: React.FC = () => {
 
   const programCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const rawTimerRef = useRef<number | null>(null);
   const streamAudioCtxRef = useRef<AudioContext | null>(null);
   const lastReconnectSeqRef = useRef<number>(0);
   const startMediaRecorderRef = useRef<(() => Promise<void>) | null>(null);
@@ -301,11 +303,17 @@ export const App: React.FC = () => {
         lastReconnectSeqRef.current = next.reconnectSeq;
         startMediaRecorderRef.current?.().catch(() => undefined);
       }
-      if (!next.isStreaming && mediaRecorderRef.current) {
-        if (mediaRecorderRef.current.state !== 'inactive') {
-          mediaRecorderRef.current.stop();
+      if (!next.isStreaming) {
+        if (rawTimerRef.current !== null) {
+          window.clearInterval(rawTimerRef.current);
+          rawTimerRef.current = null;
         }
-        mediaRecorderRef.current = null;
+        if (mediaRecorderRef.current) {
+          if (mediaRecorderRef.current.state !== 'inactive') {
+            mediaRecorderRef.current.stop();
+          }
+          mediaRecorderRef.current = null;
+        }
         streamAudioCtxRef.current?.close().catch(() => undefined);
         streamAudioCtxRef.current = null;
       }
@@ -577,6 +585,10 @@ export const App: React.FC = () => {
     }
 
     if (streamState.isStreaming) {
+      if (rawTimerRef.current !== null) {
+        window.clearInterval(rawTimerRef.current);
+        rawTimerRef.current = null;
+      }
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
       }
@@ -600,13 +612,37 @@ export const App: React.FC = () => {
     const keyintSec = Number(settingsMap.encoder_keyint_sec || 2);
     const profile = (settingsMap.encoder_profile || 'high') as 'high' | 'main' | 'baseline';
     const autoReconnect = settingsMap.stream_auto_reconnect !== 'false';
+    const captureEngine = (settingsMap.stream_capture_engine || 'obs-raw') as StreamCaptureEngine;
+    const lowLatencyMode = settingsMap.stream_low_latency !== 'false';
+    const dropThresholdMs = Number(settingsMap.stream_drop_threshold_ms || 900);
+    const inputResolution = programCanvasRef.current
+      ? `${programCanvasRef.current.width}x${programCanvasRef.current.height}`
+      : '1280x720';
 
     const startMediaRecorder = async () => {
       if (!programCanvasRef.current || !api) return;
+      if (rawTimerRef.current !== null) {
+        window.clearInterval(rawTimerRef.current);
+        rawTimerRef.current = null;
+      }
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
       }
       await streamAudioCtxRef.current?.close().catch(() => undefined);
+
+      if (captureEngine === 'obs-raw') {
+        const canvas = programCanvasRef.current;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        const intervalMs = Math.max(16, Math.round(1000 / fps));
+        const sendRawFrame = () => {
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          api.sendStreamChunk(img.data.buffer);
+        };
+        sendRawFrame();
+        rawTimerRef.current = window.setInterval(sendRawFrame, intervalMs);
+        return;
+      }
 
       const videoStream = programCanvasRef.current.captureStream(fps);
       const audioCtx = new AudioContext({ sampleRate: 48000 });
@@ -668,6 +704,10 @@ export const App: React.FC = () => {
       keyintSec,
       profile,
       autoReconnect,
+      captureEngine,
+      inputResolution,
+      lowLatencyMode,
+      dropThresholdMs,
     });
     lastReconnectSeqRef.current = next.reconnectSeq ?? 0;
     setStreamState(next);

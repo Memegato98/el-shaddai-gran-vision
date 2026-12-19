@@ -19,6 +19,7 @@ import {
   type HardwareEncoder,
   type ProjectorPayload,
   type ProjectorState,
+  type StreamStartOptions,
   type SystemTelemetry,
   type TallyState,
 } from './ipc-channels';
@@ -402,21 +403,8 @@ function registerIpcHandlers(db: ElShaddaiDatabase): void {
 
   ipcMain.handle(
     IPC_CHANNELS.STREAM_START,
-    (
-      _event,
-      options?: {
-        bitrateKbps?: number;
-        fps?: number;
-        encoder?: HardwareEncoder | 'auto';
-        resolution?: string;
-        audioBitrateKbps?: number;
-        rateControl?: 'cbr' | 'vbr';
-        encoderPreset?: 'ultrafast' | 'balanced' | 'quality';
-        keyintSec?: number;
-        profile?: 'high' | 'main' | 'baseline';
-        autoReconnect?: boolean;
-      }
-    ) => streamManager.start(db.getStreamTargets(), options)
+    (_event, options?: StreamStartOptions) =>
+      streamManager.start(db.getStreamTargets(), options)
   );
 
   ipcMain.handle(IPC_CHANNELS.STREAM_STOP, () => streamManager.stop());

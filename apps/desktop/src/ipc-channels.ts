@@ -144,6 +144,24 @@ export interface NetworkInterfaceInfo {
 export type EncoderRateControl = 'cbr' | 'vbr';
 export type EncoderSpeedPreset = 'ultrafast' | 'balanced' | 'quality';
 export type EncoderProfile = 'high' | 'main' | 'baseline';
+export type StreamCaptureEngine = 'obs-raw' | 'webm-compat';
+
+export interface StreamStartOptions {
+  bitrateKbps?: number;
+  fps?: number;
+  encoder?: HardwareEncoder | 'auto';
+  resolution?: string;
+  audioBitrateKbps?: number;
+  rateControl?: EncoderRateControl;
+  encoderPreset?: EncoderSpeedPreset;
+  keyintSec?: number;
+  profile?: EncoderProfile;
+  autoReconnect?: boolean;
+  captureEngine?: StreamCaptureEngine;
+  inputResolution?: string;
+  lowLatencyMode?: boolean;
+  dropThresholdMs?: number;
+}
 
 export interface DependencyStatus {
   id: string;

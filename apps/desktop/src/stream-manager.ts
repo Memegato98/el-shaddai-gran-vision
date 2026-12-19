@@ -11,6 +11,8 @@ import type {
   EncoderRateControl,
   EncoderSpeedPreset,
   HardwareEncoder,
+  StreamCaptureEngine,
+  StreamStartOptions,
   StreamState,
   SystemOptimizationReport,
 } from './ipc-channels';
@@ -226,19 +228,10 @@ export class FfmpegStreamManager {
   private retryCount = 0;
   private reconnectSeq = 0;
   private waitingForEbmlHeader = false;
+  private activeCaptureEngine: StreamCaptureEngine = 'obs-raw';
+  private maxPipeQueueBytes = 12 * 1024 * 1024;
   private lastTargets: StreamTarget[] = [];
-  private lastOptions: {
-    bitrateKbps?: number;
-    fps?: number;
-    encoder?: HardwareEncoder | 'auto';
-    resolution?: string;
-    audioBitrateKbps?: number;
-    rateControl?: EncoderRateControl;
-    encoderPreset?: EncoderSpeedPreset;
-    keyintSec?: number;
-    profile?: EncoderProfile;
-    autoReconnect?: boolean;
-  } | undefined;
+  private lastOptions: StreamStartOptions | undefined;
   private state: StreamState = {
     isStreaming: false,
     encoderUsed: 'libx264',
@@ -268,18 +261,7 @@ export class FfmpegStreamManager {
 
   public async start(
     targets: StreamTarget[],
-    options?: {
-      bitrateKbps?: number;
-      fps?: number;
-      encoder?: HardwareEncoder | 'auto';
-      resolution?: string;
-      audioBitrateKbps?: number;
-      rateControl?: EncoderRateControl;
-      encoderPreset?: EncoderSpeedPreset;
-      keyintSec?: number;
-      profile?: EncoderProfile;
-      autoReconnect?: boolean;
-    },
+    options?: StreamStartOptions,
     isReconnect = false
   ): Promise<StreamState> {
     if (this.proc) {
@@ -334,9 +316,23 @@ export class FfmpegStreamManager {
     const encoderPreset: EncoderSpeedPreset = options?.encoderPreset ?? 'ultrafast';
     const keyintSec = Math.max(1, Math.min(4, options?.keyintSec ?? 2));
     const profile: EncoderProfile = options?.profile ?? 'high';
+    const captureEngine: StreamCaptureEngine = options?.captureEngine ?? 'obs-raw';
+    const lowLatencyMode = options?.lowLatencyMode !== false;
+    const dropThresholdMs = Math.max(200, Math.min(5000, options?.dropThresholdMs ?? 900));
+    const [inW, inH] = (options?.inputResolution || '1280x720').split('x').map(Number);
+    const inputW = inW || 1280;
+    const inputH = inH || 720;
+
+    this.activeCaptureEngine = captureEngine;
+    this.maxPipeQueueBytes =
+      captureEngine === 'obs-raw'
+        ? inputW * inputH * 4 * Math.max(2, Math.round((fps * dropThresholdMs) / 3000))
+        : Math.max(512 * 1024, Math.round(((bitrateKbps * 1000) / 8) * (dropThresholdMs / 1000)));
+
     const [resW, resH] = (options?.resolution || '1280x720').split('x').map(Number);
+    const needsScale = Boolean(resW && resH && (captureEngine !== 'obs-raw' || resW !== inputW || resH !== inputH));
     const scaleArgs =
-      resW && resH ? ['-vf', `scale=${resW}:${resH}:flags=bicubic`] : [];
+      needsScale && resW && resH ? ['-vf', `scale=${resW}:${resH}:flags=bicubic`] : [];
 
     const rtmpUrls = enabled.map((t) => {
       const base = t.rtmp_url.replace(/\/+$/, '');
@@ -357,7 +353,10 @@ export class FfmpegStreamManager {
             '-preset',
             nvencPreset,
             '-tune',
-            'll',
+            lowLatencyMode ? 'ull' : 'll',
+            ...(lowLatencyMode
+              ? ['-zerolatency', '1', '-rc-lookahead', '0', '-no-scenecut', '1']
+              : []),
             '-rc',
             rateControl,
             '-profile:v',
@@ -376,32 +375,67 @@ export class FfmpegStreamManager {
                 x264Preset,
                 '-tune',
                 'zerolatency',
+                ...(lowLatencyMode
+                  ? ['-rc-lookahead', '0', '-bf', '0', '-x264-params', 'scenecut=0:open_gop=0']
+                  : []),
                 '-profile:v',
                 profile,
               ];
 
+    const mapArgs =
+      captureEngine === 'obs-raw' ? ['-map', '0:v', '-map', '1:a'] : ['-map', '0:v', '-map', '0:a?'];
+    const rtmpFlags = lowLatencyMode ? ['-tcp_nodelay', '1', '-rtmp_live', 'live'] : [];
     const outputArgs =
       rtmpUrls.length === 1
-        ? ['-f', 'flv', rtmpUrls[0]!]
+        ? [...mapArgs, ...rtmpFlags, '-f', 'flv', rtmpUrls[0]!]
         : [
             '-f',
             'tee',
-            '-map',
-            '0:v',
-            '-map',
-            '0:a?',
-            rtmpUrls.map((u) => `[f=flv]${u}`).join('|'),
+            ...mapArgs,
+            rtmpUrls
+              .map((u) => `[f=flv${lowLatencyMode ? ':tcp_nodelay=1:rtmp_live=live' : ''}]${u}`)
+              .join('|'),
+          ];
+
+    const inputArgs =
+      captureEngine === 'obs-raw'
+        ? [
+            '-fflags',
+            '+nobuffer+flush_packets',
+            '-use_wallclock_as_timestamps',
+            '1',
+            '-f',
+            'rawvideo',
+            '-pix_fmt',
+            'rgba',
+            '-s',
+            `${inputW}x${inputH}`,
+            '-r',
+            String(fps),
+            '-i',
+            'pipe:0',
+            '-f',
+            'lavfi',
+            '-i',
+            'anullsrc=r=48000:cl=stereo',
+          ]
+        : [
+            '-probesize',
+            '32768',
+            '-analyzeduration',
+            '0',
+            '-fflags',
+            '+genpts+nobuffer+flush_packets',
+            '-flags',
+            'low_delay',
+            '-f',
+            'webm',
+            '-i',
+            'pipe:0',
           ];
 
     const args = [
-      '-fflags',
-      '+genpts+nobuffer+flush_packets',
-      '-flags',
-      'low_delay',
-      '-f',
-      'webm',
-      '-i',
-      'pipe:0',
+      ...inputArgs,
       ...scaleArgs,
       ...encoderArgs,
       '-fps_mode',
@@ -413,7 +447,7 @@ export class FfmpegStreamManager {
       '-maxrate',
       `${bitrateKbps}k`,
       '-bufsize',
-      `${bitrateKbps * 2}k`,
+      `${lowLatencyMode ? bitrateKbps : bitrateKbps * 2}k`,
       '-pix_fmt',
       'yuv420p',
       '-colorspace',
@@ -456,7 +490,7 @@ export class FfmpegStreamManager {
       windowsHide: true,
     });
     this.proc = proc;
-    this.waitingForEbmlHeader = isReconnect;
+    this.waitingForEbmlHeader = captureEngine === 'webm-compat' && isReconnect;
     this.startTime = Date.now();
     let lastStderrLine = '';
 
@@ -567,6 +601,13 @@ export class FfmpegStreamManager {
 
   public writeChunk(chunk: Uint8Array): void {
     if (!this.proc || this.proc.killed || !this.proc.stdin.writable || this.proc.stdin.destroyed) {
+      return;
+    }
+    if (this.activeCaptureEngine === 'obs-raw' && this.proc.stdin.writableLength > this.maxPipeQueueBytes) {
+      this.state = {
+        ...this.state,
+        droppedFrames: this.state.droppedFrames + 1,
+      };
       return;
     }
     if (this.waitingForEbmlHeader) {

@@ -28,6 +28,7 @@ import {
   type NetworkInterfaceInfo,
   type ProjectorPayload,
   type ProjectorState,
+  type StreamStartOptions,
   type StreamState,
   type SystemOptimizationReport,
   type SystemTelemetry,
@@ -68,18 +69,7 @@ export interface ElShaddaiAPI {
   updateScene: (id: number, input: Partial<SceneInput>) => Promise<Scene>;
   deleteScene: (id: number) => Promise<void>;
   detectEncoders: () => Promise<EncoderInfo>;
-  startStream: (options?: {
-    bitrateKbps?: number;
-    fps?: number;
-    encoder?: HardwareEncoder | 'auto';
-    resolution?: string;
-    audioBitrateKbps?: number;
-    rateControl?: EncoderRateControl;
-    encoderPreset?: EncoderSpeedPreset;
-    keyintSec?: number;
-    profile?: EncoderProfile;
-    autoReconnect?: boolean;
-  }) => Promise<StreamState>;
+  startStream: (options?: StreamStartOptions) => Promise<StreamState>;
   stopStream: () => Promise<StreamState>;
   sendStreamChunk: (chunk: ArrayBuffer) => void;
   getStreamState: () => Promise<StreamState>;
