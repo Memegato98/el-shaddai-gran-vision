@@ -23,6 +23,7 @@ import { SceneEditorModal } from './components/SceneEditorModal';
 import { DependenciesModal } from './components/DependenciesModal';
 import { connectStudioWebRtcSignaling } from './utils/mobileCamStreams';
 import type { TransitionMode } from '@el-shaddai/video-engine';
+import type { AudioMixerEngine } from '@el-shaddai/audio-engine';
 import type {
   BrowserSessionState,
   CamServerInfo,
@@ -36,6 +37,7 @@ import type {
   StreamState,
   SystemTelemetry,
   TallyState,
+  UpdateStatusInfo,
 } from './types/ipc';
 
 const FALLBACK_DISPLAYS: DisplayInfo[] = [
@@ -109,6 +111,7 @@ export const App: React.FC = () => {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [depsModalOpen, setDepsModalOpen] = useState(false);
   const [dependencies, setDependencies] = useState<DependencyStatus[]>([]);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatusInfo>({ status: 'idle' });
   const [settingsMap, setSettingsMap] = useState<Record<string, string>>({});
   const [encoderInfo, setEncoderInfo] = useState<EncoderInfo | null>(null);
   const [streamState, setStreamState] = useState<StreamState>({
@@ -123,6 +126,7 @@ export const App: React.FC = () => {
   });
 
   const programCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const audioMixerRef = useRef<AudioMixerEngine | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const rawTimerRef = useRef<number | null>(null);
   const streamAudioCtxRef = useRef<AudioContext | null>(null);
@@ -296,14 +300,15 @@ export const App: React.FC = () => {
       setStreamState(next);
       setIsStreaming(next.isStreaming);
       if (
-        next.isStreaming &&
+        (next.isStreaming || next.isRecording) &&
         typeof next.reconnectSeq === 'number' &&
         next.reconnectSeq > lastReconnectSeqRef.current
       ) {
         lastReconnectSeqRef.current = next.reconnectSeq;
         startMediaRecorderRef.current?.().catch(() => undefined);
       }
-      if (!next.isStreaming) {
+      if (!next.isStreaming && !next.isRecording) {
+        audioMixerRef.current?.stopPcmTap();
         if (rawTimerRef.current !== null) {
           window.clearInterval(rawTimerRef.current);
           rawTimerRef.current = null;
@@ -316,6 +321,41 @@ export const App: React.FC = () => {
         }
         streamAudioCtxRef.current?.close().catch(() => undefined);
         streamAudioCtxRef.current = null;
+      }
+    });
+
+    const unsubUpdate = api?.onUpdateStatus?.((info) => {
+      setUpdateStatus(info);
+    });
+    api?.checkForUpdates?.().then(setUpdateStatus).catch(() => undefined);
+
+    const unsubRemote = api?.onRemoteCommand?.((cmd) => {
+      if (cmd.action === 'set-program' && cmd.sceneId != null) {
+        setPreviewSceneId(cmd.sceneId);
+        setProgramSceneId(cmd.sceneId);
+      } else if (cmd.action === 'set-preview' && cmd.sceneId != null) {
+        setPreviewSceneId(cmd.sceneId);
+      } else if (cmd.action === 'transition') {
+        if (cmd.mode === 'cut') setLastTransitionMode('cut');
+        setPreviewSceneId((pvw) => {
+          if (pvw !== null) setProgramSceneId(pvw);
+          return pvw;
+        });
+      } else if (cmd.action === 'clear-screen') {
+        const cleared: ProjectorPayload = {
+          kind: 'logo',
+          title: 'El Shaddai Gran Visión',
+          subtitle: 'Bienvenidos a la Casa del Señor',
+          lowerThird: null,
+        };
+        setProjectorState((prev) => ({ ...prev, payload: cleared }));
+        api.updateProjector(cleared).catch(() => undefined);
+      } else if (cmd.action === 'toggle-mute' && audioMixerRef.current) {
+        const chId = cmd.channelId || 'mic-pulpit';
+        const ch = audioMixerRef.current.getChannels().find((c) => c.id === chId);
+        if (ch) {
+          audioMixerRef.current.updateChannel(chId, { muted: !ch.muted });
+        }
       }
     });
 
@@ -333,6 +373,8 @@ export const App: React.FC = () => {
       unsubBrowser?.();
       unsubCams?.();
       unsubStream?.();
+      unsubUpdate?.();
+      unsubRemote?.();
       clearInterval(interval);
     };
   }, [api]);
@@ -585,6 +627,7 @@ export const App: React.FC = () => {
     }
 
     if (streamState.isStreaming) {
+      audioMixerRef.current?.stopPcmTap();
       if (rawTimerRef.current !== null) {
         window.clearInterval(rawTimerRef.current);
         rawTimerRef.current = null;
@@ -634,6 +677,10 @@ export const App: React.FC = () => {
         const canvas = programCanvasRef.current;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) return;
+        if (audioMixerRef.current) {
+          await audioMixerRef.current.initialize();
+          audioMixerRef.current.startPcmTap((pcm) => api.sendAudioChunk(pcm));
+        }
         const intervalMs = Math.max(16, Math.round(1000 / fps));
         const sendRawFrame = () => {
           const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -645,22 +692,33 @@ export const App: React.FC = () => {
       }
 
       const videoStream = programCanvasRef.current.captureStream(fps);
-      const audioCtx = new AudioContext({ sampleRate: 48000 });
-      if (audioCtx.state === 'suspended') {
-        await audioCtx.resume();
+      let audioTracks: MediaStreamTrack[] = [];
+      if (audioMixerRef.current) {
+        await audioMixerRef.current.initialize();
+        const mixedStream = audioMixerRef.current.getOutputStream();
+        if (mixedStream) {
+          audioTracks = mixedStream.getAudioTracks();
+        }
       }
-      const dest = audioCtx.createMediaStreamDestination();
-      const osc = audioCtx.createOscillator();
-      const silentGain = audioCtx.createGain();
-      silentGain.gain.value = 0;
-      osc.connect(silentGain);
-      silentGain.connect(dest);
-      osc.start();
-      streamAudioCtxRef.current = audioCtx;
+      if (audioTracks.length === 0) {
+        const audioCtx = new AudioContext({ sampleRate: 48000 });
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        const dest = audioCtx.createMediaStreamDestination();
+        const osc = audioCtx.createOscillator();
+        const silentGain = audioCtx.createGain();
+        silentGain.gain.value = 0;
+        osc.connect(silentGain);
+        silentGain.connect(dest);
+        osc.start();
+        streamAudioCtxRef.current = audioCtx;
+        audioTracks = dest.stream.getAudioTracks();
+      }
 
       const combinedStream = new MediaStream([
         ...videoStream.getVideoTracks(),
-        ...dest.stream.getAudioTracks(),
+        ...audioTracks,
       ]);
 
       const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
@@ -693,6 +751,11 @@ export const App: React.FC = () => {
 
     startMediaRecorderRef.current = startMediaRecorder;
 
+    const useMixerAudio = Boolean(audioMixerRef.current && captureEngine === 'obs-raw');
+    if (useMixerAudio && audioMixerRef.current) {
+      await audioMixerRef.current.initialize();
+    }
+
     const next = await api.startStream({
       bitrateKbps,
       fps,
@@ -708,18 +771,98 @@ export const App: React.FC = () => {
       inputResolution,
       lowLatencyMode,
       dropThresholdMs,
+      useMixerAudio,
     });
     lastReconnectSeqRef.current = next.reconnectSeq ?? 0;
     setStreamState(next);
     setIsStreaming(next.isStreaming);
 
-    if (next.isStreaming && programCanvasRef.current) {
+    if (next.isStreaming && programCanvasRef.current && !streamState.isRecording) {
       await startMediaRecorder();
     }
-  }, [api, streamState.isStreaming, settingsMap]);
+  }, [api, streamState.isStreaming, streamState.isRecording, settingsMap]);
+
+  const handleToggleRecording = useCallback(async () => {
+    if (!api) return;
+    if (streamState.isRecording) {
+      const next = await api.stopRecording();
+      setStreamState(next);
+      return;
+    }
+
+    const bitrateKbps = Number(settingsMap.video_bitrate_kbps || 3000);
+    const fps = Math.min(60, Math.max(15, Number(settingsMap.video_fps || 30)));
+    const encoder = (settingsMap.hardware_encoder || 'auto') as HardwareEncoder | 'auto';
+    const resolution = settingsMap.video_resolution || '1280x720';
+    const audioBitrateKbps = Number(settingsMap.audio_bitrate_kbps || 160);
+    const rateControl = (settingsMap.encoder_rate_control || 'cbr') as 'cbr' | 'vbr';
+    const encoderPreset = (settingsMap.encoder_preset || 'ultrafast') as
+      | 'ultrafast'
+      | 'balanced'
+      | 'quality';
+    const keyintSec = Number(settingsMap.encoder_keyint_sec || 2);
+    const profile = (settingsMap.encoder_profile || 'high') as 'high' | 'main' | 'baseline';
+    const captureEngine = (settingsMap.stream_capture_engine || 'obs-raw') as StreamCaptureEngine;
+    const lowLatencyMode = settingsMap.stream_low_latency !== 'false';
+    const dropThresholdMs = Number(settingsMap.stream_drop_threshold_ms || 900);
+    const inputResolution = programCanvasRef.current
+      ? `${programCanvasRef.current.width}x${programCanvasRef.current.height}`
+      : '1280x720';
+    const useMixerAudio = Boolean(audioMixerRef.current && captureEngine === 'obs-raw');
+    if (useMixerAudio && audioMixerRef.current) {
+      await audioMixerRef.current.initialize();
+    }
+
+    const next = await api.startRecording({
+      bitrateKbps,
+      fps,
+      encoder,
+      resolution,
+      audioBitrateKbps,
+      rateControl,
+      encoderPreset,
+      keyintSec,
+      profile,
+      captureEngine,
+      inputResolution,
+      lowLatencyMode,
+      dropThresholdMs,
+      useMixerAudio,
+      recordingDir: settingsMap.recording_dir || undefined,
+      recordingFormat: (settingsMap.recording_format as 'mp4' | 'mkv') || 'mp4',
+    });
+    lastReconnectSeqRef.current = next.reconnectSeq ?? 0;
+    setStreamState(next);
+
+    if (next.isRecording && programCanvasRef.current && !streamState.isStreaming) {
+      if (captureEngine === 'obs-raw') {
+        const canvas = programCanvasRef.current;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (ctx) {
+          if (audioMixerRef.current) {
+            await audioMixerRef.current.initialize();
+            audioMixerRef.current.startPcmTap((pcm) => api.sendAudioChunk(pcm));
+          }
+          const intervalMs = Math.max(16, Math.round(1000 / fps));
+          const sendRawFrame = () => {
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            api.sendStreamChunk(img.data.buffer);
+          };
+          sendRawFrame();
+          rawTimerRef.current = window.setInterval(sendRawFrame, intervalMs);
+        }
+      } else {
+        await startMediaRecorderRef.current?.();
+      }
+    }
+  }, [api, streamState.isRecording, streamState.isStreaming, settingsMap]);
 
   const handleProgramCanvasReady = useCallback((canvas: HTMLCanvasElement | null) => {
     programCanvasRef.current = canvas;
+  }, []);
+
+  const handleAudioMixerReady = useCallback((engine: AudioMixerEngine | null) => {
+    audioMixerRef.current = engine;
   }, []);
 
   return (
@@ -810,7 +953,10 @@ export const App: React.FC = () => {
           streamState={streamState}
           isStreaming={isStreaming}
           onToggleStream={handleToggleStream}
+          isRecording={Boolean(streamState.isRecording)}
+          onToggleRecording={handleToggleRecording}
           onProgramCanvasReady={handleProgramCanvasReady}
+          onAudioMixerReady={handleAudioMixerReady}
           browserState={browserState}
           onOpenBrowser={(url) => api?.openBrowser(url)}
           onCloseBrowser={() => api?.closeBrowser()}
@@ -926,6 +1072,15 @@ export const App: React.FC = () => {
         settings={settingsMap}
         encoderInfo={encoderInfo}
         dependencies={dependencies}
+        updateStatus={updateStatus}
+        onCheckUpdates={async () => {
+          if (!api?.checkForUpdates) return;
+          const res = await api.checkForUpdates();
+          setUpdateStatus(res);
+        }}
+        onInstallUpdate={async () => {
+          await api?.installUpdate?.();
+        }}
         onRefreshDependencies={async () => {
           if (!api?.checkDependencies) return;
           const deps = await api.checkDependencies();

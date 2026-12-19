@@ -33,6 +33,7 @@ import { SceneCompositor, type TransitionMode } from '@el-shaddai/video-engine';
 import {
   AudioMixerEngine,
   type AudioChannelConfig,
+  type AudioMonitoringMode,
 } from '@el-shaddai/audio-engine';
 import type {
   BrowserSessionState,
@@ -45,7 +46,7 @@ import type {
 } from '../types/ipc';
 import { BrandIcon } from './BrandIcon';
 import { resolveSceneLayersFromJson } from '../utils/sourceCapture';
-import { subscribeMobileStreams } from '../utils/mobileCamStreams';
+import { getMobileCamAudioStream, subscribeMobileStreams } from '../utils/mobileCamStreams';
 
 interface TechnicalModeProps {
   scenes: Scene[];
@@ -84,7 +85,10 @@ interface TechnicalModeProps {
   streamState: StreamState;
   isStreaming: boolean;
   onToggleStream: () => void;
+  isRecording: boolean;
+  onToggleRecording: () => void;
   onProgramCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
+  onAudioMixerReady?: (engine: AudioMixerEngine | null) => void;
   browserState: BrowserSessionState;
   onOpenBrowser: (url?: string) => void;
   onCloseBrowser: () => void;
@@ -141,7 +145,10 @@ export const TechnicalMode: React.FC<TechnicalModeProps> = ({
   streamState,
   isStreaming,
   onToggleStream,
+  isRecording,
+  onToggleRecording,
   onProgramCanvasReady,
+  onAudioMixerReady,
   browserState,
   onOpenBrowser,
   mobileCamCount,
@@ -198,6 +205,11 @@ export const TechnicalMode: React.FC<TechnicalModeProps> = ({
   const [channels, setChannels] = useState<AudioChannelConfig[]>([]);
   const [selectedChannelId, setSelectedChannelId] = useState<string>('mic-pulpit');
   const [audioStarted, setAudioStarted] = useState(false);
+  const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
+  const [meterLevels, setMeterLevels] = useState<Record<string, number>>({});
+  const [audioPropsOpen, setAudioPropsOpen] = useState(false);
+  const onAudioMixerReadyRef = useRef(onAudioMixerReady);
+  onAudioMixerReadyRef.current = onAudioMixerReady;
 
   const [rightTab, setRightTab] = useState<'bible' | 'hymns' | 'lt'>('bible');
   const [query, setQuery] = useState('');
@@ -384,15 +396,145 @@ export const TechnicalMode: React.FC<TechnicalModeProps> = ({
     const engine = new AudioMixerEngine();
     mixerEngineRef.current = engine;
     setChannels(engine.getChannels());
+    onAudioMixerReadyRef.current?.(engine);
     return () => {
+      onAudioMixerReadyRef.current?.(null);
       engine.dispose();
     };
+  }, []);
+
+  useEffect(() => {
+    if (!audioStarted) return;
+    const timer = window.setInterval(() => {
+      const eng = mixerEngineRef.current;
+      if (!eng) return;
+      const next: Record<string, number> = {};
+      for (const ch of eng.getChannels()) {
+        next[ch.id] = eng.getMeterLevel(ch.id);
+      }
+      setMeterLevels(next);
+    }, 50);
+    return () => window.clearInterval(timer);
+  }, [audioStarted]);
+
+  const refreshAudioInputs = async () => {
+    try {
+      if (navigator.mediaDevices?.enumerateDevices) {
+        const list = await navigator.mediaDevices.enumerateDevices();
+        setAudioInputs(list.filter((d) => d.kind === 'audioinput'));
+      }
+    } catch {
+      // Ignore permission errors
+    }
+  };
+
+  useEffect(() => {
+    refreshAudioInputs();
   }, []);
 
   const handleInitAudioEngine = async () => {
     if (!mixerEngineRef.current) return;
     await mixerEngineRef.current.initialize();
+    await refreshAudioInputs();
     setAudioStarted(true);
+  };
+
+  const handleConnectAudioDevice = async (channelId: string, deviceId?: string) => {
+    if (!mixerEngineRef.current) return;
+    await mixerEngineRef.current.connectInputDevice(channelId, deviceId);
+    await refreshAudioInputs();
+    setAudioStarted(true);
+    setChannels(mixerEngineRef.current.getChannels());
+  };
+
+  const handleConnectDesktopAudio = async (channelId: string) => {
+    if (!mixerEngineRef.current || !navigator.mediaDevices?.getDisplayMedia) return;
+    await mixerEngineRef.current.initialize();
+    const displayStream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: true,
+    });
+    displayStream.getVideoTracks().forEach((t) => t.stop());
+    const audioTracks = displayStream.getAudioTracks();
+    if (audioTracks.length > 0) {
+      mixerEngineRef.current.connectMediaStream(channelId, new MediaStream(audioTracks));
+      setAudioStarted(true);
+      setChannels(mixerEngineRef.current.getChannels());
+    }
+  };
+
+  const handleConnectMobileAudio = async (channelId: string, camId: string) => {
+    if (!mixerEngineRef.current) return;
+    const audioStream = getMobileCamAudioStream(camId);
+    if (!audioStream) return;
+    await mixerEngineRef.current.initialize();
+    mixerEngineRef.current.connectMediaStream(channelId, audioStream);
+    setAudioStarted(true);
+    setChannels(mixerEngineRef.current.getChannels());
+  };
+
+  // Global Hotkeys (F1-F8 scenes, Space transition, Escape clear, M mute mic)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.key >= 'F1' && e.key <= 'F8') {
+        e.preventDefault();
+        const idx = Number(e.key.slice(1)) - 1;
+        const target = scenes[idx];
+        if (target) {
+          if (studioMode) onSelectPreview(target);
+          else onSelectProgramDirect(target);
+        }
+        return;
+      }
+
+      if (e.code === 'Space' && studioMode) {
+        e.preventDefault();
+        triggerStudioTransition(selectedTransition);
+        return;
+      }
+
+      if (e.key === 'Escape' && !audioPropsOpen) {
+        clearProjectedContent();
+        return;
+      }
+
+      if (e.key.toLowerCase() === 'm') {
+        const mic = channels.find((c) => c.id === 'mic-pulpit') ?? channels[0];
+        if (mic) updateChannel(mic.id, { muted: !mic.muted });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const handleAddAudioChannel = async () => {
+    if (!mixerEngineRef.current) return;
+    await mixerEngineRef.current.initialize();
+    setAudioStarted(true);
+    const id = `mic-${Date.now()}`;
+    const created = mixerEngineRef.current.addChannel({
+      id,
+      label: `Mic Aux ${channels.length + 1}`,
+      sourceKind: 'microphone',
+      gainDb: 0,
+      muted: false,
+      mono: false,
+      pan: 0,
+      monitoringMode: 'none',
+      eqLowDb: 0,
+      eqMidDb: 0,
+      eqHighDb: 0,
+      compressorEnabled: true,
+      noiseGateDb: -52,
+      duckingEnabled: false,
+      syncOffsetMs: 0,
+    });
+    setChannels(mixerEngineRef.current.getChannels());
+    setSelectedChannelId(created.id);
+    setAudioPropsOpen(true);
   };
 
   const updateChannel = (id: string, patch: Partial<AudioChannelConfig>) => {
@@ -1494,60 +1636,109 @@ export const TechnicalMode: React.FC<TechnicalModeProps> = ({
           <div className="grid h-44 shrink-0 grid-cols-12 gap-2">
             {/* Mezclador de Audio */}
             <section className="col-span-12 flex flex-col rounded-xl border border-surface-gray/40 bg-slate-900/70 p-2.5 lg:col-span-5">
-              <div className="mb-1.5 flex items-center justify-between">
+              <div className="mb-1.5 flex items-center justify-between gap-1.5">
                 <span className="font-heading text-[11px] font-bold uppercase tracking-wider text-slate-200">
                   Mezclador de Audio (48 kHz)
                 </span>
-                <button
-                  type="button"
-                  onClick={handleInitAudioEngine}
-                  className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                    audioStarted
-                      ? 'bg-accent-cyan/20 text-accent-cyan'
-                      : 'bg-accent-gold text-midnight'
-                  }`}
-                >
-                  {audioStarted ? 'DSP Activo' : 'Activar DSP'}
-                </button>
-              </div>
-              <div className="grid min-h-0 flex-1 grid-cols-4 gap-1.5">
-                {channels.map((ch) => (
-                  <div
-                    key={ch.id}
-                    onClick={() => setSelectedChannelId(ch.id)}
-                    className={`flex cursor-pointer flex-col items-center justify-between rounded-lg border p-1.5 ${
-                      ch.id === selectedChannel?.id
-                        ? 'border-accent-cyan bg-midnight'
-                        : 'border-surface-gray/40 bg-midnight/75'
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleAddAudioChannel}
+                    className="rounded border border-surface-gray/60 bg-midnight px-1.5 py-0.5 text-[10px] font-bold text-slate-200 hover:border-accent-cyan"
+                    title="Agregar fuente de audio"
+                  >
+                    + Fuente
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      refreshAudioInputs();
+                      setAudioPropsOpen((v) => !v);
+                    }}
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                      audioPropsOpen
+                        ? 'border-accent-cyan bg-accent-cyan/20 text-accent-cyan'
+                        : 'border-surface-gray/60 bg-midnight text-slate-200 hover:border-accent-cyan'
+                    }`}
+                    title="Propiedades avanzadas de audio (OBS)"
+                  >
+                    <Sliders className="inline h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleInitAudioEngine}
+                    className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      audioStarted
+                        ? 'bg-accent-cyan/20 text-accent-cyan'
+                        : 'bg-accent-gold text-midnight'
                     }`}
                   >
-                    <div className="flex w-full items-center justify-between text-[9px]">
-                      <span className="font-semibold text-accent-cyan">{ch.gainDb} dB</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateChannel(ch.id, { muted: !ch.muted });
-                        }}
-                        className={ch.muted ? 'text-red-400' : 'text-slate-300'}
-                      >
-                        {ch.muted ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
-                      </button>
+                    {audioStarted ? 'DSP Activo' : 'Activar DSP'}
+                  </button>
+                </div>
+              </div>
+              <div className="flex min-h-0 flex-1 gap-1.5 overflow-x-auto">
+                {channels.map((ch) => {
+                  const meterPct = Math.round((meterLevels[ch.id] ?? 0) * 100);
+                  return (
+                    <div
+                      key={ch.id}
+                      onClick={() => setSelectedChannelId(ch.id)}
+                      className={`flex min-w-[92px] flex-1 cursor-pointer flex-col items-center justify-between rounded-lg border p-1.5 ${
+                        ch.id === selectedChannel?.id
+                          ? 'border-accent-cyan bg-midnight'
+                          : 'border-surface-gray/40 bg-midnight/75'
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between text-[9px]">
+                        <span className="font-semibold text-accent-cyan">{ch.gainDb} dB</span>
+                        <div className="flex items-center gap-1">
+                          {ch.deviceId && (
+                            <span
+                              className="h-1.5 w-1.5 rounded-full bg-emerald-400"
+                              title="Dispositivo conectado"
+                            />
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateChannel(ch.id, { muted: !ch.muted });
+                            }}
+                            className={ch.muted ? 'text-red-400' : 'text-slate-300'}
+                          >
+                            {ch.muted ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex h-16 items-center gap-1.5">
+                        {/* OBS-style dBFS VU Meter */}
+                        <div className="relative h-full w-2 overflow-hidden rounded-full bg-slate-800">
+                          <div
+                            className="absolute bottom-0 left-0 right-0 transition-all duration-75"
+                            style={{
+                              height: `${ch.muted ? 0 : meterPct}%`,
+                              background:
+                                'linear-gradient(to top, #10B981 0%, #10B981 65%, #F59E0B 82%, #EF4444 100%)',
+                            }}
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min={-60}
+                          max={12}
+                          value={ch.gainDb}
+                          onChange={(e) => updateChannel(ch.id, { gainDb: Number(e.target.value) })}
+                          className="h-16 w-2 cursor-pointer accent-accent-cyan"
+                          style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
+                        />
+                      </div>
+                      <div className="w-full truncate text-center text-[10px] text-text-pure">
+                        {ch.label}
+                      </div>
                     </div>
-                    <input
-                      type="range"
-                      min={-36}
-                      max={12}
-                      value={ch.gainDb}
-                      onChange={(e) => updateChannel(ch.id, { gainDb: Number(e.target.value) })}
-                      className="h-16 w-2 cursor-pointer accent-accent-cyan"
-                      style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
-                    />
-                    <div className="w-full truncate text-center text-[10px] text-text-pure">
-                      {ch.label}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
 
@@ -1640,6 +1831,17 @@ export const TechnicalMode: React.FC<TechnicalModeProps> = ({
                 </button>
                 <button
                   type="button"
+                  onClick={onToggleRecording}
+                  className={`rounded-lg border py-1.5 font-heading text-xs font-bold transition ${
+                    isRecording
+                      ? 'border-red-500 bg-red-600/25 text-red-300'
+                      : 'border-surface-gray/60 bg-midnight text-slate-200 hover:border-red-400'
+                  }`}
+                >
+                  {isRecording ? '● Detener Grabación' : 'Iniciar Grabación'}
+                </button>
+                <button
+                  type="button"
                   onClick={onToggleProjector}
                   className={`rounded-lg border py-1.5 font-heading text-xs font-bold transition ${
                     isProjectorOpen
@@ -1691,12 +1893,231 @@ export const TechnicalMode: React.FC<TechnicalModeProps> = ({
         </div>
       </div>
 
+      {/* OBS-STYLE AUDIO ADVANCED PROPERTIES MODAL */}
+      {audioPropsOpen && selectedChannel && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-surface-gray/60 bg-midnight p-4 shadow-2xl space-y-3 text-xs">
+            <div className="flex items-center justify-between border-b border-surface-gray/40 pb-2">
+              <div className="font-heading text-sm font-bold text-text-pure">
+                Propiedades de Audio (OBS) • {selectedChannel.label}
+              </div>
+              <button
+                type="button"
+                onClick={() => setAudioPropsOpen(false)}
+                className="rounded px-2 py-0.5 text-slate-400 hover:bg-slate-800 hover:text-text-pure"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="col-span-2">
+                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                  Dispositivo de Entrada (Micrófono / Consola)
+                </label>
+                <div className="flex gap-1.5">
+                  <select
+                    value={selectedChannel.deviceId ?? ''}
+                    onChange={(e) => handleConnectAudioDevice(selectedChannel.id, e.target.value || undefined)}
+                    className="flex-1 rounded-lg border border-surface-gray/50 bg-slate-900 px-2.5 py-1.5 text-xs text-text-pure"
+                  >
+                    <option value="">Micrófono Predeterminado</option>
+                    {audioInputs.map((d, i) => (
+                      <option key={d.deviceId || i} value={d.deviceId}>
+                        {d.label || `Entrada Audio ${i + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleConnectAudioDevice(selectedChannel.id, selectedChannel.deviceId)
+                    }
+                    className="rounded-lg bg-accent-blue px-3 py-1.5 text-[11px] font-bold text-text-pure hover:bg-accent-blue/90"
+                  >
+                    Conectar
+                  </button>
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleConnectDesktopAudio(selectedChannel.id)}
+                    className="rounded-lg border border-accent-cyan/50 bg-accent-cyan/10 px-2.5 py-1 text-[10px] font-semibold text-accent-cyan hover:bg-accent-cyan/20"
+                  >
+                    Capturar Audio Escritorio (WASAPI)
+                  </button>
+                  {mobileCams.map((cam) => (
+                    <button
+                      key={cam.id}
+                      type="button"
+                      onClick={() => handleConnectMobileAudio(selectedChannel.id, cam.id)}
+                      className="rounded-lg border border-accent-gold/50 bg-accent-gold/10 px-2.5 py-1 text-[10px] font-semibold text-accent-gold hover:bg-accent-gold/20"
+                    >
+                      Audio QR: {cam.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                  Monitorización de Audio
+                </label>
+                <select
+                  value={selectedChannel.monitoringMode}
+                  onChange={(e) =>
+                    updateChannel(selectedChannel.id, {
+                      monitoringMode: e.target.value as AudioMonitoringMode,
+                    })
+                  }
+                  className="w-full rounded-lg border border-surface-gray/50 bg-slate-900 px-2.5 py-1.5 text-xs text-text-pure"
+                >
+                  <option value="none">Desactivada (Solo Stream)</option>
+                  <option value="monitor-only">Solo Monitor (Silenciar salida)</option>
+                  <option value="monitor-and-output">Monitor y Salida</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                  Desfase de Sincronización (ms)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={500}
+                  step={5}
+                  value={selectedChannel.syncOffsetMs}
+                  onChange={(e) =>
+                    updateChannel(selectedChannel.id, { syncOffsetMs: Number(e.target.value) || 0 })
+                  }
+                  className="w-full rounded-lg border border-surface-gray/50 bg-slate-900 px-2.5 py-1.5 text-xs text-text-pure"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                  Puerta de Ruido ({selectedChannel.noiseGateDb} dB)
+                </label>
+                <input
+                  type="range"
+                  min={-80}
+                  max={-10}
+                  value={selectedChannel.noiseGateDb}
+                  onChange={(e) =>
+                    updateChannel(selectedChannel.id, { noiseGateDb: Number(e.target.value) })
+                  }
+                  className="w-full accent-accent-cyan"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                  Balance Estéreo ({selectedChannel.pan.toFixed(1)})
+                </label>
+                <input
+                  type="range"
+                  min={-1}
+                  max={1}
+                  step={0.1}
+                  value={selectedChannel.pan}
+                  onChange={(e) =>
+                    updateChannel(selectedChannel.id, { pan: Number(e.target.value) })
+                  }
+                  className="w-full accent-accent-cyan"
+                />
+              </div>
+
+              <div className="col-span-2 grid grid-cols-3 gap-2 rounded-lg border border-surface-gray/40 bg-slate-900/70 p-2">
+                <label className="flex flex-col text-[10px] text-slate-300">
+                  Graves ({selectedChannel.eqLowDb} dB)
+                  <input
+                    type="range"
+                    min={-12}
+                    max={12}
+                    step={0.5}
+                    value={selectedChannel.eqLowDb}
+                    onChange={(e) =>
+                      updateChannel(selectedChannel.id, { eqLowDb: Number(e.target.value) })
+                    }
+                    className="accent-accent-gold"
+                  />
+                </label>
+                <label className="flex flex-col text-[10px] text-slate-300">
+                  Medios ({selectedChannel.eqMidDb} dB)
+                  <input
+                    type="range"
+                    min={-12}
+                    max={12}
+                    step={0.5}
+                    value={selectedChannel.eqMidDb}
+                    onChange={(e) =>
+                      updateChannel(selectedChannel.id, { eqMidDb: Number(e.target.value) })
+                    }
+                    className="accent-accent-gold"
+                  />
+                </label>
+                <label className="flex flex-col text-[10px] text-slate-300">
+                  Agudos ({selectedChannel.eqHighDb} dB)
+                  <input
+                    type="range"
+                    min={-12}
+                    max={12}
+                    step={0.5}
+                    value={selectedChannel.eqHighDb}
+                    onChange={(e) =>
+                      updateChannel(selectedChannel.id, { eqHighDb: Number(e.target.value) })
+                    }
+                    className="accent-accent-gold"
+                  />
+                </label>
+              </div>
+
+              <div className="col-span-2 flex flex-wrap items-center gap-4 rounded-lg border border-surface-gray/40 bg-slate-900/70 px-3 py-2">
+                <label className="flex items-center gap-1.5 text-[11px] text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={selectedChannel.mono}
+                    onChange={(e) => updateChannel(selectedChannel.id, { mono: e.target.checked })}
+                    className="accent-accent-cyan"
+                  />
+                  Mono
+                </label>
+                <label className="flex items-center gap-1.5 text-[11px] text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={selectedChannel.compressorEnabled}
+                    onChange={(e) =>
+                      updateChannel(selectedChannel.id, { compressorEnabled: e.target.checked })
+                    }
+                    className="accent-accent-cyan"
+                  />
+                  Compresor
+                </label>
+                <label className="flex items-center gap-1.5 text-[11px] text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={selectedChannel.duckingEnabled}
+                    onChange={(e) =>
+                      updateChannel(selectedChannel.id, { duckingEnabled: e.target.checked })
+                    }
+                    className="accent-accent-cyan"
+                  />
+                  Auto-Ducking
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* OBS-STYLE BOTTOM STATUS BAR */}
       <footer className="flex h-6 shrink-0 items-center justify-between border-t border-surface-gray/40 bg-slate-950 px-3 text-[11px] text-slate-400">
         <div className="flex items-center gap-4">
           <span className={isStreaming ? 'font-bold text-red-400' : ''}>
             ● {isStreaming ? 'EN VIVO' : 'LISTO'}
           </span>
+          {isRecording && <span className="font-bold text-red-400">● REC</span>}
           <button
             type="button"
             onClick={onOpenMobileCams}

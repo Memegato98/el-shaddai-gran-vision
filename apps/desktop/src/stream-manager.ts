@@ -222,6 +222,7 @@ export async function analyzeSystemForStream(): Promise<SystemOptimizationReport
 
 export class FfmpegStreamManager {
   private proc: ChildProcessByStdio<Writable, null, Readable> | null = null;
+  private audioPipe: Writable | null = null;
   private startTime = 0;
   private manualStop = false;
   private reconnectTimer: NodeJS.Timeout | null = null;
@@ -232,8 +233,13 @@ export class FfmpegStreamManager {
   private maxPipeQueueBytes = 12 * 1024 * 1024;
   private lastTargets: StreamTarget[] = [];
   private lastOptions: StreamStartOptions | undefined;
+  private wantStream = false;
+  private wantRecord = false;
+  private currentRecordPath: string | null = null;
   private state: StreamState = {
     isStreaming: false,
+    isRecording: false,
+    recordingPath: null,
     encoderUsed: 'libx264',
     fps: 0,
     droppedFrames: 0,
@@ -264,10 +270,8 @@ export class FfmpegStreamManager {
     options?: StreamStartOptions,
     isReconnect = false
   ): Promise<StreamState> {
-    if (this.proc) {
-      return this.getState();
-    }
     if (!isReconnect) {
+      this.wantStream = true;
       this.manualStop = false;
       this.retryCount = 0;
       this.lastTargets = targets;
@@ -276,22 +280,101 @@ export class FfmpegStreamManager {
         clearTimeout(this.reconnectTimer);
         this.reconnectTimer = null;
       }
+      if (this.proc) {
+        await this.restartPipeline();
+        return this.getState();
+      }
+    }
+    return this.launchFfmpeg(targets, options, isReconnect);
+  }
+
+  public async startRecording(
+    targets: StreamTarget[],
+    options?: StreamStartOptions
+  ): Promise<StreamState> {
+    this.wantRecord = true;
+    this.manualStop = false;
+    this.lastTargets = targets;
+    this.lastOptions = { ...this.lastOptions, ...options };
+    const dir =
+      options?.recordingDir ||
+      path.join(app.getPath('videos'), 'El Shaddai Gran Vision');
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const ext = options?.recordingFormat === 'mkv' ? 'mkv' : 'mp4';
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    this.currentRecordPath = path.join(dir, `ElShaddai-${stamp}.${ext}`);
+
+    if (this.proc) {
+      await this.restartPipeline();
+      return this.getState();
+    }
+    return this.launchFfmpeg(this.lastTargets, this.lastOptions, false);
+  }
+
+  public async stopRecording(): Promise<StreamState> {
+    this.wantRecord = false;
+    this.currentRecordPath = null;
+    if (this.wantStream) {
+      await this.restartPipeline();
+      return this.getState();
+    }
+    return this.stopAll();
+  }
+
+  private async restartPipeline(): Promise<void> {
+    if (this.proc) {
+      const old = this.proc;
+      this.proc = null;
+      try {
+        old.stdin.end();
+        old.kill('SIGTERM');
+      } catch {
+        // Ignore
+      }
+    }
+    if (this.audioPipe) {
+      try {
+        this.audioPipe.end();
+      } catch {
+        // Ignore
+      }
+      this.audioPipe = null;
+    }
+    this.reconnectSeq += 1;
+    await this.launchFfmpeg(this.lastTargets, this.lastOptions, true);
+  }
+
+  private async launchFfmpeg(
+    targets: StreamTarget[],
+    options?: StreamStartOptions,
+    isReconnect = false
+  ): Promise<StreamState> {
+    if (this.proc) {
+      return this.getState();
     }
 
-    const enabled = targets.filter((t) => {
-      if (t.is_enabled !== 1) return false;
-      const key = decryptStreamKey(t.stream_key);
-      return Boolean(key && !key.includes('demo-key-configurar'));
-    });
-    if (enabled.length === 0) {
-      this.state = {
-        ...this.state,
-        isStreaming: false,
-        lastError:
-          'No hay destinos RTMP activos con clave real. Configura tu Stream Key en el botón RTMP.',
-      };
-      this.onStateChanged(this.state);
-      return this.state;
+    const enabled = this.wantStream
+      ? targets.filter((t) => {
+          if (t.is_enabled !== 1) return false;
+          const key = decryptStreamKey(t.stream_key);
+          return Boolean(key && !key.includes('demo-key-configurar'));
+        })
+      : [];
+    if (this.wantStream && enabled.length === 0) {
+      this.wantStream = false;
+      if (!this.wantRecord) {
+        this.state = {
+          ...this.state,
+          isStreaming: false,
+          isRecording: false,
+          lastError:
+            'No hay destinos RTMP activos con clave real. Configura tu Stream Key en el botón RTMP.',
+        };
+        this.onStateChanged(this.state);
+        return this.state;
+      }
     }
 
     const encoderInfo = await detectHardwareEncoders();
@@ -385,17 +468,33 @@ export class FfmpegStreamManager {
     const mapArgs =
       captureEngine === 'obs-raw' ? ['-map', '0:v', '-map', '1:a'] : ['-map', '0:v', '-map', '0:a?'];
     const rtmpFlags = lowLatencyMode ? ['-tcp_nodelay', '1', '-rtmp_live', 'live'] : [];
+    const recPath = this.wantRecord ? this.currentRecordPath : null;
+    const isMkv = recPath?.endsWith('.mkv') ?? false;
+    const teeTargets: string[] = rtmpUrls.map(
+      (u) => `[f=flv${lowLatencyMode ? ':tcp_nodelay=1:rtmp_live=live' : ''}]${u}`
+    );
+    if (recPath) {
+      const escapedRec = recPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+      teeTargets.push(
+        isMkv
+          ? `[f=matroska]${escapedRec}`
+          : `[f=mp4:movflags=+frag_keyframe+empty_moov+default_base_moof]${escapedRec}`
+      );
+    }
+
     const outputArgs =
-      rtmpUrls.length === 1
+      teeTargets.length === 1 && !recPath
         ? [...mapArgs, ...rtmpFlags, '-f', 'flv', rtmpUrls[0]!]
-        : [
-            '-f',
-            'tee',
-            ...mapArgs,
-            rtmpUrls
-              .map((u) => `[f=flv${lowLatencyMode ? ':tcp_nodelay=1:rtmp_live=live' : ''}]${u}`)
-              .join('|'),
-          ];
+        : teeTargets.length === 1 && recPath
+          ? [
+              ...mapArgs,
+              ...(isMkv
+                ? ['-f', 'matroska', recPath]
+                : ['-f', 'mp4', '-movflags', '+frag_keyframe+empty_moov+default_base_moof', recPath]),
+            ]
+          : ['-f', 'tee', ...mapArgs, teeTargets.join('|')];
+
+    const useMixerAudio = Boolean(options?.useMixerAudio && captureEngine === 'obs-raw');
 
     const inputArgs =
       captureEngine === 'obs-raw'
@@ -414,10 +513,9 @@ export class FfmpegStreamManager {
             String(fps),
             '-i',
             'pipe:0',
-            '-f',
-            'lavfi',
-            '-i',
-            'anullsrc=r=48000:cl=stereo',
+            ...(useMixerAudio
+              ? ['-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', 'pipe:3']
+              : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']),
           ]
         : [
             '-probesize',
@@ -486,10 +584,14 @@ export class FfmpegStreamManager {
       `Spawning FFmpeg (${ffmpegBin}) encoder=${chosenEncoder} res=${options?.resolution || '1280x720'} fps=${fps} bitrate=${bitrateKbps}k targets=${enabled.length} reconnect=${isReconnect}`
     );
     const proc = spawn(ffmpegBin, args, {
-      stdio: ['pipe', 'ignore', 'pipe'],
+      stdio: useMixerAudio ? ['pipe', 'ignore', 'pipe', 'pipe'] : ['pipe', 'ignore', 'pipe'],
       windowsHide: true,
-    });
+    }) as ChildProcessByStdio<Writable, null, Readable>;
     this.proc = proc;
+    this.audioPipe = useMixerAudio
+      ? ((proc.stdio as unknown as [Writable, null, Readable, Writable])[3] ?? null)
+      : null;
+    this.audioPipe?.on('error', () => undefined);
     this.waitingForEbmlHeader = captureEngine === 'webm-compat' && isReconnect;
     this.startTime = Date.now();
     let lastStderrLine = '';
@@ -507,7 +609,9 @@ export class FfmpegStreamManager {
     });
 
     this.state = {
-      isStreaming: true,
+      isStreaming: this.wantStream && enabled.length > 0,
+      isRecording: Boolean(recPath),
+      recordingPath: recPath,
       encoderUsed: chosenEncoder,
       fps,
       droppedFrames: 0,
@@ -563,6 +667,7 @@ export class FfmpegStreamManager {
     proc.on('close', (code) => {
       appendStreamLog(`[CLOSE] code=${code} lastStderr=${lastStderrLine}`);
       this.proc = null;
+      this.audioPipe = null;
       const wasStreaming = this.state.isStreaming;
       const autoReconnect = this.lastOptions?.autoReconnect ?? true;
 
@@ -588,6 +693,7 @@ export class FfmpegStreamManager {
       this.state = {
         ...this.state,
         isStreaming: false,
+        isRecording: false,
         lastError:
           !this.manualStop && wasStreaming && code !== 0 && code !== null
             ? `FFmpeg finalizó (código ${code}): ${lastStderrLine || 'verifica tus claves RTMP'}`
@@ -629,11 +735,42 @@ export class FfmpegStreamManager {
     }
   }
 
+  public writeAudioChunk(chunk: Uint8Array): void {
+    if (!this.audioPipe || this.audioPipe.destroyed || !this.audioPipe.writable) {
+      return;
+    }
+    try {
+      this.audioPipe.write(Buffer.from(chunk));
+    } catch {
+      // Ignore write errors if FFmpeg closed pipe:3
+    }
+  }
+
   public stop(): StreamState {
+    this.wantStream = false;
+    if (this.wantRecord) {
+      this.restartPipeline().catch(() => undefined);
+      return this.getState();
+    }
+    return this.stopAll();
+  }
+
+  public stopAll(): StreamState {
+    this.wantStream = false;
+    this.wantRecord = false;
+    this.currentRecordPath = null;
     this.manualStop = true;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
+    }
+    if (this.audioPipe) {
+      try {
+        this.audioPipe.end();
+      } catch {
+        // Ignore
+      }
+      this.audioPipe = null;
     }
     if (this.proc) {
       try {
@@ -647,6 +784,7 @@ export class FfmpegStreamManager {
     this.state = {
       ...this.state,
       isStreaming: false,
+      isRecording: false,
       bitrateKbps: 0,
       fps: 0,
     };

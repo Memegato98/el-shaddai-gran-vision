@@ -1,5 +1,6 @@
 const mobileVideoCache = new Map<string, HTMLVideoElement>();
 const mobileStreamCache = new Map<string, MediaStream>();
+const mobileAudioCache = new Map<string, MediaStream>();
 const peerConnections = new Map<string, RTCPeerConnection>();
 let studioWs: WebSocket | null = null;
 const listeners = new Set<() => void>();
@@ -26,6 +27,10 @@ export function getMobileCamVideoElement(camId?: string): HTMLVideoElement | nul
 
 export function getMobileCamStream(camId: string): MediaStream | null {
   return mobileStreamCache.get(camId) ?? null;
+}
+
+export function getMobileCamAudioStream(camId: string): MediaStream | null {
+  return mobileAudioCache.get(camId) ?? null;
 }
 
 export function connectStudioWebRtcSignaling(wsUrl: string): () => void {
@@ -55,7 +60,17 @@ export function connectStudioWebRtcSignaling(wsUrl: string): () => void {
         pc.ontrack = async (trackEvent) => {
           const stream = trackEvent.streams[0];
           if (!stream) return;
+
+          if (trackEvent.track.kind === 'audio') {
+            mobileAudioCache.set(camId, new MediaStream([trackEvent.track]));
+            notifyListeners();
+            return;
+          }
+
           mobileStreamCache.set(camId, stream);
+          if (stream.getAudioTracks().length > 0) {
+            mobileAudioCache.set(camId, new MediaStream(stream.getAudioTracks()));
+          }
 
           const video = document.createElement('video');
           video.muted = true;

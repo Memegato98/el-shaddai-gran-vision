@@ -35,8 +35,16 @@ export const IPC_CHANNELS = {
   STREAM_START: 'stream:start',
   STREAM_STOP: 'stream:stop',
   STREAM_SEND_CHUNK: 'stream:send-chunk',
+  STREAM_SEND_AUDIO: 'stream:send-audio',
   STREAM_GET_STATE: 'stream:get-state',
   STREAM_STATE_CHANGED: 'stream:state-changed',
+  RECORDING_START: 'recording:start',
+  RECORDING_STOP: 'recording:stop',
+  DIALOG_SELECT_FOLDER: 'dialog:select-folder',
+  APP_CHECK_UPDATES: 'app:check-updates',
+  APP_INSTALL_UPDATE: 'app:install-update',
+  APP_UPDATE_STATUS: 'app:update-status',
+  REMOTE_COMMAND: 'remote:command',
   SYSTEM_ANALYZE_OPTIMAL: 'system:analyze-optimal',
   DEPS_CHECK: 'deps:check',
   DEPS_INSTALL: 'deps:install',
@@ -118,6 +126,8 @@ export interface EncoderInfo {
 
 export interface StreamState {
   isStreaming: boolean;
+  isRecording?: boolean;
+  recordingPath?: string | null;
   encoderUsed: HardwareEncoder;
   fps: number;
   droppedFrames: number;
@@ -126,6 +136,20 @@ export interface StreamState {
   activeTargetsCount: number;
   lastError: string | null;
   reconnectSeq?: number;
+}
+
+export interface UpdateStatusInfo {
+  status: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
+  version?: string;
+  percent?: number;
+  message?: string;
+}
+
+export interface RemoteCommandEvent {
+  action: 'set-preview' | 'set-program' | 'transition' | 'clear-screen' | 'toggle-mute';
+  sceneId?: number;
+  channelId?: string;
+  mode?: string;
 }
 
 export interface CaptureSourceInfo {
@@ -161,6 +185,9 @@ export interface StreamStartOptions {
   inputResolution?: string;
   lowLatencyMode?: boolean;
   dropThresholdMs?: number;
+  useMixerAudio?: boolean;
+  recordingDir?: string;
+  recordingFormat?: 'mp4' | 'mkv';
 }
 
 export interface DependencyStatus {

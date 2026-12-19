@@ -20,6 +20,7 @@ import type {
   NetworkInterfaceInfo,
   StreamCaptureEngine,
   SystemOptimizationReport,
+  UpdateStatusInfo,
 } from '../types/ipc';
 import { BrandIcon } from './BrandIcon';
 
@@ -99,6 +100,9 @@ interface SettingsModalProps {
   onRefreshDependencies?: () => Promise<void>;
   onInstallDependency?: (id: string) => Promise<void>;
   onOpenDependencies?: () => void;
+  updateStatus?: UpdateStatusInfo;
+  onCheckUpdates?: () => Promise<void>;
+  onInstallUpdate?: () => Promise<void>;
   onSaveSettings: (next: Record<string, string>) => Promise<void>;
 }
 
@@ -111,6 +115,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRefreshDependencies,
   onInstallDependency,
   onOpenDependencies,
+  updateStatus,
+  onCheckUpdates,
+  onInstallUpdate,
   onSaveSettings,
 }) => {
   const [churchName, setChurchName] = useState('Iglesia El Shaddai Gran Visión');
@@ -127,6 +134,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [lowLatencyMode, setLowLatencyMode] = useState(true);
   const [dropThresholdMs, setDropThresholdMs] = useState('900');
   const [autoReconnect, setAutoReconnect] = useState(true);
+  const [recordingDir, setRecordingDir] = useState('');
+  const [recordingFormat, setRecordingFormat] = useState<'mp4' | 'mkv'>('mp4');
   const [sampleRate, setSampleRate] = useState('48000');
   const [networkIp, setNetworkIp] = useState('auto');
   const [serverPort, setServerPort] = useState('4173');
@@ -166,6 +175,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setLowLatencyMode(settings.stream_low_latency !== 'false');
     setDropThresholdMs(settings.stream_drop_threshold_ms || '900');
     setAutoReconnect(settings.stream_auto_reconnect !== 'false');
+    setRecordingDir(settings.recording_dir || '');
+    setRecordingFormat((settings.recording_format as 'mp4' | 'mkv') || 'mp4');
     setSampleRate(settings.audio_sample_rate || '48000');
     setNetworkIp(settings.network_interface_ip || 'auto');
     setServerPort(settings.cam_server_port || '4173');
@@ -229,6 +240,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         stream_low_latency: String(lowLatencyMode),
         stream_drop_threshold_ms: dropThresholdMs,
         stream_auto_reconnect: String(autoReconnect),
+        recording_dir: recordingDir,
+        recording_format: recordingFormat,
         audio_sample_rate: sampleRate,
         network_interface_ip: networkIp,
         cam_server_port: serverPort,
@@ -745,6 +758,90 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {depError && (
               <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-[11px] text-red-300">
                 {depError}
+              </div>
+            )}
+          </div>
+
+          {/* Grabación Local y Actualizaciones */}
+          <div className="rounded-xl border border-surface-gray/40 bg-slate-900/60 p-3.5 space-y-3">
+            <div className="font-heading text-xs font-bold uppercase tracking-wider text-accent-cyan">
+              Grabación Local (MP4 / MKV) y Actualizaciones
+            </div>
+            <div className="grid grid-cols-12 gap-3">
+              <div className="col-span-8">
+                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                  Carpeta de Grabaciones
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={recordingDir}
+                    onChange={(e) => setRecordingDir(e.target.value)}
+                    placeholder="Videos\\El Shaddai Gran Vision (predeterminada)"
+                    className="flex-1 rounded-lg border border-surface-gray/50 bg-midnight px-3 py-1.5 text-xs text-text-pure"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const picked = await window.elShaddaiAPI?.selectFolder();
+                      if (picked) setRecordingDir(picked);
+                    }}
+                    className="rounded-lg border border-surface-gray/60 bg-midnight px-2.5 py-1.5 text-[11px] text-slate-200 hover:border-accent-cyan"
+                  >
+                    Examinar
+                  </button>
+                </div>
+              </div>
+              <div className="col-span-4">
+                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                  Formato
+                </label>
+                <select
+                  value={recordingFormat}
+                  onChange={(e) => setRecordingFormat(e.target.value as 'mp4' | 'mkv')}
+                  className="w-full rounded-lg border border-surface-gray/50 bg-midnight px-3 py-1.5 text-xs text-text-pure"
+                >
+                  <option value="mp4">MP4 Híbrido (Seguro)</option>
+                  <option value="mkv">Matroska (.mkv)</option>
+                </select>
+              </div>
+            </div>
+
+            {onCheckUpdates && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-gray/30 pt-2.5 text-[11px]">
+                <span className="text-slate-300">
+                  Actualización:{' '}
+                  <strong className="text-accent-gold">
+                    {updateStatus?.status === 'downloading'
+                      ? `Descargando (${updateStatus.percent ?? 0}%)...`
+                      : updateStatus?.status === 'downloaded'
+                        ? `v${updateStatus.version} lista para instalar`
+                        : updateStatus?.status === 'available'
+                          ? `Nueva versión v${updateStatus.version} disponible`
+                          : updateStatus?.status === 'not-available'
+                            ? 'Al día'
+                            : updateStatus?.status === 'error'
+                              ? updateStatus.message || 'Error al comprobar'
+                              : 'Sin comprobar'}
+                  </strong>
+                </span>
+                {updateStatus?.status === 'downloaded' && onInstallUpdate ? (
+                  <button
+                    type="button"
+                    onClick={onInstallUpdate}
+                    className="rounded-lg bg-emerald-600 px-3 py-1 font-bold text-text-pure hover:bg-emerald-500"
+                  >
+                    Reiniciar e Instalar
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onCheckUpdates}
+                    className="rounded-lg border border-accent-cyan/50 bg-accent-cyan/10 px-3 py-1 font-semibold text-accent-cyan hover:bg-accent-cyan/20"
+                  >
+                    Buscar Actualizaciones
+                  </button>
+                )}
               </div>
             )}
           </div>

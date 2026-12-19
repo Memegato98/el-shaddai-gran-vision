@@ -67,6 +67,71 @@ export function getLocalLanIp(preferredIp?: string): string {
   return scored[0]?.address ?? '127.0.0.1';
 }
 
+export interface RemoteSceneItem {
+  id: number;
+  name: string;
+}
+
+function buildRemoteControlHtml(): string {
+  return `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>El Shaddai — Control Remoto</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0B132B; color: #fff; font-family: system-ui, sans-serif; padding: 14px; }
+    h1 { font-size: 16px; color: #D4AF37; margin-bottom: 4px; }
+    .sub { font-size: 12px; color: #94A3B8; margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+    button { border: 1px solid #334155; background: #13224A; color: #fff; border-radius: 12px; padding: 14px 10px; font-weight: 700; font-size: 14px; cursor: pointer; }
+    button.primary { background: #00A3FF; border-color: #00E5FF; }
+    button.danger { background: #991B1B; border-color: #EF4444; }
+    .sec-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #00E5FF; margin: 10px 0 8px; }
+  </style>
+</head>
+<body>
+  <h1>EL SHADDAI — CONTROL REMOTO</h1>
+  <div id="status" class="sub">Conectando...</div>
+  <div class="sec-title">Acciones Rápidas</div>
+  <div class="grid">
+    <button class="primary" onclick="sendCmd({action:'transition'})">Transicionar al Aire</button>
+    <button onclick="sendCmd({action:'transition',mode:'cut'})">Cut Rápido</button>
+    <button class="danger" onclick="sendCmd({action:'clear-screen'})">Limpiar Pantalla</button>
+    <button onclick="sendCmd({action:'toggle-mute',channelId:'mic-pulpit'})">Mute / Unmute Mic</button>
+  </div>
+  <div class="sec-title">Escenas</div>
+  <div id="scenes" class="grid"></div>
+  <script>
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(proto + '//' + location.host);
+    ws.onopen = () => {
+      document.getElementById('status').textContent = 'Conectado al Estudio';
+      ws.send(JSON.stringify({ type: 'register-remote' }));
+    };
+    ws.onclose = () => { document.getElementById('status').textContent = 'Desconectado'; };
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'remote-state' && Array.isArray(msg.scenes)) {
+        const el = document.getElementById('scenes');
+        el.innerHTML = '';
+        msg.scenes.forEach(s => {
+          const b = document.createElement('button');
+          b.textContent = s.name;
+          b.onclick = () => sendCmd({ action: 'set-program', sceneId: s.id });
+          el.appendChild(b);
+        });
+      }
+    };
+    function sendCmd(cmd) {
+      if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'remote-command', command: cmd }));
+    }
+  </script>
+</body>
+</html>`;
+}
+
 function buildLanProjectorHtml(): string {
   return `<!doctype html>
 <html lang="es">
@@ -202,12 +267,27 @@ export class MobileCamServer {
   private cams = new Map<string, ConnectedCam>();
   private studioSockets = new Set<WebSocket>();
   private projectorSockets = new Set<WebSocket>();
+  private remoteSockets = new Set<WebSocket>();
   private latestProjectorState: ProjectorState | null = null;
+  private latestScenes: RemoteSceneItem[] = [];
   private port = 4173;
   private onCamsChanged: (cams: MobileCamInfo[]) => void;
+  private onRemoteCommand?: (cmd: Record<string, unknown>) => void;
 
-  constructor(onCamsChanged: (cams: MobileCamInfo[]) => void) {
+  constructor(
+    onCamsChanged: (cams: MobileCamInfo[]) => void,
+    onRemoteCommand?: (cmd: Record<string, unknown>) => void
+  ) {
     this.onCamsChanged = onCamsChanged;
+    this.onRemoteCommand = onRemoteCommand;
+  }
+
+  public setRemoteScenes(scenes: RemoteSceneItem[]): void {
+    this.latestScenes = scenes;
+    const payload = JSON.stringify({ type: 'remote-state', scenes });
+    for (const sock of this.remoteSockets) {
+      if (sock.readyState === 1) sock.send(payload);
+    }
   }
 
   public async start(options?: {
@@ -255,6 +335,11 @@ export class MobileCamServer {
           if (reqUrl === '/projector' || reqUrl === '/projector/') {
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
             res.end(buildLanProjectorHtml());
+            return;
+          }
+          if (reqUrl === '/remote' || reqUrl === '/remote/') {
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+            res.end(buildRemoteControlHtml());
             return;
           }
 
@@ -305,10 +390,23 @@ export class MobileCamServer {
     let registeredCamId: string | null = null;
     let isStudio = false;
     let isProjector = false;
+    let isRemote = false;
 
     ws.on('message', (raw) => {
       try {
         const msg = JSON.parse(raw.toString());
+
+        if (msg.type === 'register-remote') {
+          isRemote = true;
+          this.remoteSockets.add(ws);
+          ws.send(JSON.stringify({ type: 'remote-state', scenes: this.latestScenes }));
+          return;
+        }
+
+        if (msg.type === 'remote-command' && msg.command) {
+          this.onRemoteCommand?.(msg.command as Record<string, unknown>);
+          return;
+        }
 
         if (msg.type === 'register-projector') {
           isProjector = true;
@@ -420,6 +518,7 @@ export class MobileCamServer {
     this.cams.clear();
     this.studioSockets.clear();
     this.projectorSockets.clear();
+    this.remoteSockets.clear();
     this.onCamsChanged([]);
   }
 }

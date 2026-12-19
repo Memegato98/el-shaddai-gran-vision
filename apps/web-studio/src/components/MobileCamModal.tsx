@@ -109,6 +109,14 @@ export const MobileCamModal: React.FC<MobileCamModalProps> = ({
                       {serverInfo.url}/projector
                     </div>
                   </div>
+                  <div className="border-t border-surface-gray/30 pt-1.5">
+                    <div className="text-[10px] uppercase tracking-wider text-accent-cyan">
+                      Control Remoto Web (Tablet / Celular)
+                    </div>
+                    <div className="select-all font-mono text-[11px] font-semibold text-text-pure">
+                      {serverInfo.url}/remote
+                    </div>
+                  </div>
                 </div>
               </>
             ) : (

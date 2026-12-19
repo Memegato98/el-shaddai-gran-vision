@@ -84,6 +84,8 @@ export interface EncoderInfo {
 
 export interface StreamState {
   isStreaming: boolean;
+  isRecording?: boolean;
+  recordingPath?: string | null;
   encoderUsed: HardwareEncoder;
   fps: number;
   droppedFrames: number;
@@ -92,6 +94,20 @@ export interface StreamState {
   activeTargetsCount: number;
   lastError: string | null;
   reconnectSeq?: number;
+}
+
+export interface UpdateStatusInfo {
+  status: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
+  version?: string;
+  percent?: number;
+  message?: string;
+}
+
+export interface RemoteCommandEvent {
+  action: 'set-preview' | 'set-program' | 'transition' | 'clear-screen' | 'toggle-mute';
+  sceneId?: number;
+  channelId?: string;
+  mode?: string;
 }
 
 export interface CaptureSourceInfo {
@@ -127,6 +143,9 @@ export interface StreamStartOptions {
   inputResolution?: string;
   lowLatencyMode?: boolean;
   dropThresholdMs?: number;
+  useMixerAudio?: boolean;
+  recordingDir?: string;
+  recordingFormat?: 'mp4' | 'mkv';
 }
 
 export interface DependencyStatus {
@@ -204,7 +223,15 @@ export interface ElShaddaiAPI {
   detectEncoders: () => Promise<EncoderInfo>;
   startStream: (options?: StreamStartOptions) => Promise<StreamState>;
   stopStream: () => Promise<StreamState>;
+  startRecording: (options?: StreamStartOptions) => Promise<StreamState>;
+  stopRecording: () => Promise<StreamState>;
+  selectFolder: () => Promise<string | null>;
+  checkForUpdates: () => Promise<UpdateStatusInfo>;
+  installUpdate: () => Promise<void>;
+  onUpdateStatus: (callback: (info: UpdateStatusInfo) => void) => () => void;
+  onRemoteCommand: (callback: (cmd: RemoteCommandEvent) => void) => () => void;
   sendStreamChunk: (chunk: ArrayBuffer) => void;
+  sendAudioChunk: (chunk: ArrayBuffer) => void;
   getStreamState: () => Promise<StreamState>;
   onStreamStateChanged: (callback: (state: StreamState) => void) => () => void;
   analyzeSystemOptimal: () => Promise<SystemOptimizationReport>;

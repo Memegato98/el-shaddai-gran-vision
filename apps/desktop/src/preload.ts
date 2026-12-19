@@ -28,10 +28,12 @@ import {
   type NetworkInterfaceInfo,
   type ProjectorPayload,
   type ProjectorState,
+  type RemoteCommandEvent,
   type StreamStartOptions,
   type StreamState,
   type SystemOptimizationReport,
   type SystemTelemetry,
+  type UpdateStatusInfo,
   type TallyState,
 } from './ipc-channels';
 
@@ -71,7 +73,15 @@ export interface ElShaddaiAPI {
   detectEncoders: () => Promise<EncoderInfo>;
   startStream: (options?: StreamStartOptions) => Promise<StreamState>;
   stopStream: () => Promise<StreamState>;
+  startRecording: (options?: StreamStartOptions) => Promise<StreamState>;
+  stopRecording: () => Promise<StreamState>;
+  selectFolder: () => Promise<string | null>;
+  checkForUpdates: () => Promise<UpdateStatusInfo>;
+  installUpdate: () => Promise<void>;
+  onUpdateStatus: (callback: (info: UpdateStatusInfo) => void) => () => void;
+  onRemoteCommand: (callback: (cmd: RemoteCommandEvent) => void) => () => void;
   sendStreamChunk: (chunk: ArrayBuffer) => void;
+  sendAudioChunk: (chunk: ArrayBuffer) => void;
   getStreamState: () => Promise<StreamState>;
   onStreamStateChanged: (callback: (state: StreamState) => void) => () => void;
   analyzeSystemOptimal: () => Promise<SystemOptimizationReport>;
@@ -164,8 +174,33 @@ const api: ElShaddaiAPI = {
   detectEncoders: () => ipcRenderer.invoke(IPC_CHANNELS.STREAM_DETECT_ENCODERS),
   startStream: (options) => ipcRenderer.invoke(IPC_CHANNELS.STREAM_START, options),
   stopStream: () => ipcRenderer.invoke(IPC_CHANNELS.STREAM_STOP),
+  startRecording: (options) => ipcRenderer.invoke(IPC_CHANNELS.RECORDING_START, options),
+  stopRecording: () => ipcRenderer.invoke(IPC_CHANNELS.RECORDING_STOP),
+  selectFolder: () => ipcRenderer.invoke(IPC_CHANNELS.DIALOG_SELECT_FOLDER),
+  checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.APP_CHECK_UPDATES),
+  installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.APP_INSTALL_UPDATE),
+  onUpdateStatus: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, info: UpdateStatusInfo) => {
+      callback(info);
+    };
+    ipcRenderer.on(IPC_CHANNELS.APP_UPDATE_STATUS, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.APP_UPDATE_STATUS, listener);
+    };
+  },
+  onRemoteCommand: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, cmd: RemoteCommandEvent) => {
+      callback(cmd);
+    };
+    ipcRenderer.on(IPC_CHANNELS.REMOTE_COMMAND, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.REMOTE_COMMAND, listener);
+    };
+  },
   sendStreamChunk: (chunk) =>
     ipcRenderer.send(IPC_CHANNELS.STREAM_SEND_CHUNK, new Uint8Array(chunk)),
+  sendAudioChunk: (chunk) =>
+    ipcRenderer.send(IPC_CHANNELS.STREAM_SEND_AUDIO, new Uint8Array(chunk)),
   getStreamState: () => ipcRenderer.invoke(IPC_CHANNELS.STREAM_GET_STATE),
   analyzeSystemOptimal: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_ANALYZE_OPTIMAL),
   checkDependencies: () => ipcRenderer.invoke(IPC_CHANNELS.DEPS_CHECK),

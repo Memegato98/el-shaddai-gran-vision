@@ -6,9 +6,11 @@ const tallyBadge = document.getElementById('tally-badge') as HTMLElement;
 const tallyBorder = document.getElementById('tally-border') as HTMLElement;
 const camNameInput = document.getElementById('cam-name') as HTMLInputElement;
 const btnConnect = document.getElementById('btn-connect') as HTMLButtonElement;
+const btnMic = document.getElementById('btn-mic') as HTMLButtonElement;
 const btnFlip = document.getElementById('btn-flip') as HTMLButtonElement;
 
 let facingMode: 'environment' | 'user' = 'environment';
+let micEnabled = false;
 let stream: MediaStream | null = null;
 let ws: WebSocket | null = null;
 let pc: RTCPeerConnection | null = null;
@@ -28,6 +30,9 @@ async function startCamera(): Promise<void> {
   if (stream) {
     stream.getTracks().forEach((t) => t.stop());
   }
+  const audioConstraint = micEnabled
+    ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    : false;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       video: {
@@ -36,12 +41,12 @@ async function startCamera(): Promise<void> {
         height: { ideal: 1080, min: 720 },
         frameRate: { ideal: 30, max: 30 },
       },
-      audio: false,
+      audio: audioConstraint,
     });
   } catch {
     stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false,
+      audio: audioConstraint,
     });
   }
   videoEl.srcObject = stream;
@@ -135,6 +140,15 @@ btnConnect.addEventListener('click', () => {
   connectToStudio().catch((err) => {
     statusEl.textContent = `Error: ${(err as Error).message}`;
   });
+});
+
+btnMic.addEventListener('click', async () => {
+  micEnabled = !micEnabled;
+  btnMic.textContent = micEnabled ? 'Mic: On' : 'Mic: Off';
+  await startCamera();
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    await createAndSendOffer();
+  }
 });
 
 btnFlip.addEventListener('click', async () => {
