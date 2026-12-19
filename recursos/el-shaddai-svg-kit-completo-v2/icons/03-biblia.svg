@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Biblia">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Open book (NO cross — clean evangelical Bible with bookmark ribbon) -->
+  <path d="M 32 18 C 25 14, 15 14, 9 17 L 9 48 C 15 45, 25 45, 32 49 C 39 45, 49 45, 55 48 L 55 17 C 49 14, 39 14, 32 18 Z" stroke="url(#icBlue)" stroke-width="2.75" stroke-linejoin="round"/>
+  <line x1="32" y1="18" x2="32" y2="49" stroke="url(#icBlue)" stroke-width="2.5"/>
+  <!-- Left page text lines -->
+  <line x1="15" y1="25" x2="26" y2="25" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="15" y1="31" x2="26" y2="31" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="15" y1="37" x2="24" y2="37" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Right page text lines -->
+  <line x1="38" y1="25" x2="49" y2="25" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="38" y1="31" x2="49" y2="31" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="38" y1="37" x2="47" y2="37" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Sacred Gold Bookmark Ribbon -->
+  <path d="M 41 15 L 41 26 L 44.5 23 L 48 26 L 48 15" fill="url(#icGold)"/>
+
+</svg>

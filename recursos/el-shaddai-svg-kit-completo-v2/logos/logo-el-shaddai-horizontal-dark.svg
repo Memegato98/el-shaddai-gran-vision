@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 320" width="1120" height="320" role="img" aria-label="El Shaddai Gran Visión - Logo Horizontal Dark">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="48%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9E7614"/>
+    </linearGradient>
+    <linearGradient id="goldVertical" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="55%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9E7614"/>
+    </linearGradient>
+    <linearGradient id="cyanBlueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="48%" r="45%">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#00A3FF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0B132B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(20, 12) scale(0.58)">
+    
+
+
+  <!-- Subtle ambient glow -->
+  <circle cx="256" cy="256" r="215" fill="url(#coreGlow)"/>
+
+  <!-- Outer Sacred Gold Framing Arcs -->
+  <path d="M 148 92 A 196 196 0 0 0 118 394" fill="none" stroke="url(#goldGrad)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 364 92 A 196 196 0 0 1 394 394" fill="none" stroke="url(#goldGrad)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Inner Subtle Tech Ring -->
+  <path d="M 168 118 A 164 164 0 0 0 142 368" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M 344 118 A 164 164 0 0 1 370 368" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- Broadcast Signal Waves (Left) -->
+  <path d="M 150 282 A 118 118 0 0 1 150 176" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 116 304 A 152 152 0 0 1 116 154" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Broadcast Signal Waves (Right) -->
+  <path d="M 362 282 A 118 118 0 0 0 362 176" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 396 304 A 152 152 0 0 0 396 154" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Centerpiece: Stylized Ascending Light / Evangelical Dove-Wing Flame (No Cross) -->
+  <g id="radiant-emblem">
+    <!-- Central ascending flame / light pillar -->
+    <path d="M 256 78 C 276 130, 290 172, 274 226 C 266 246, 260 256, 256 262 C 252 256, 246 246, 238 226 C 222 172, 236 130, 256 78 Z" fill="url(#goldVertical)"/>
+    <!-- Inner bright core -->
+    <path d="M 256 118 C 266 150, 271 178, 263 212 C 259 224, 257 230, 256 234 C 255 230, 253 224, 249 212 C 241 178, 246 150, 256 118 Z" fill="#F8E7A2" opacity="0.7"/>
+    <!-- Left soaring wing / radiance arc -->
+    <path d="M 244 252 C 204 236, 178 196, 180 144 C 202 164, 220 190, 232 222 C 237 235, 241 244, 244 252 Z" fill="url(#goldGrad)"/>
+    <!-- Right soaring wing / radiance arc -->
+    <path d="M 268 252 C 308 236, 334 196, 332 144 C 310 164, 292 190, 280 222 C 275 235, 271 244, 268 252 Z" fill="url(#goldGrad)"/>
+    <!-- Crown star sparkle above flame -->
+    <path d="M 256 44 L 261 58 L 275 63 L 261 68 L 256 82 L 251 68 L 237 63 L 251 58 Z" fill="#F8E7A2"/>
+  </g>
+
+  <!-- Vision Eye & Camera Aperture (Bottom) -->
+  <g id="vision-eye">
+    <!-- Outer eye contour -->
+    <path d="M 122 362 C 166 294, 346 294, 390 362 C 346 430, 166 430, 122 362 Z" fill="#0B132B" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linejoin="round"/>
+    <!-- Inner subtle gold accent on lower lid -->
+    <path d="M 158 378 C 198 416, 314 416, 354 378" fill="none" stroke="url(#goldGrad)" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+    <!-- Iris outer ring -->
+    <circle cx="256" cy="362" r="46" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="7"/>
+    <!-- 6-Blade Camera Aperture Shutter -->
+    <g stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round" opacity="0.95">
+      <line x1="256" y1="319" x2="278" y2="351"/>
+      <line x1="293" y1="340" x2="272" y2="373"/>
+      <line x1="293" y1="384" x2="254" y2="381"/>
+      <line x1="256" y1="405" x2="234" y2="373"/>
+      <line x1="219" y1="384" x2="240" y2="351"/>
+      <line x1="219" y1="340" x2="258" y2="343"/>
+    </g>
+    <!-- Center lens pupil -->
+    <circle cx="256" cy="362" r="15" fill="url(#cyanBlueGrad)"/>
+    <circle cx="251" cy="357" r="4.5" fill="#FFFFFF" opacity="0.9"/>
+  </g>
+
+
+  </g>
+  <g font-family="Montserrat, Inter, DejaVu Sans, Arial, sans-serif">
+    <text x="348" y="138" font-size="78" font-weight="800" letter-spacing="4" fill="#FFFFFF">EL SHADDAI</text>
+    <text x="348" y="218" font-size="68" font-weight="700" letter-spacing="7" fill="#00E5FF">GRAN <tspan fill="#D4AF37">VISIÓN</tspan></text>
+    <line x1="350" y1="242" x2="1040" y2="242" stroke="#00A3FF" stroke-width="2" opacity="0.4"/>
+    <text x="350" y="276" font-size="22" font-weight="500" letter-spacing="5" fill="#94A3B8">SOFTWARE DE TRANSMISIÓN PARA IGLESIAS</text>
+  </g>
+</svg>

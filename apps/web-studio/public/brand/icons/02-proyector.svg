@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Proyector">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Projector body -->
+  <rect x="8" y="21" width="48" height="24" rx="5" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <!-- Feet -->
+  <path d="M 16 45 L 14 49 M 48 45 L 50 49" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <!-- Cooling vents -->
+  <line x1="15" y1="29" x2="26" y2="29" stroke="url(#icBlue)" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="15" y1="34" x2="26" y2="34" stroke="url(#icBlue)" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="15" y1="39" x2="22" y2="39" stroke="url(#icBlue)" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Lens -->
+  <circle cx="42" cy="33" r="8" stroke="url(#icGold)" stroke-width="2.75"/>
+  <circle cx="42" cy="33" r="3" fill="url(#icGold)"/>
+  <!-- Subtle projection light rays -->
+  <path d="M 42 15 L 42 12 M 50 17 L 53 14 M 34 17 L 31 14" stroke="url(#icGold)" stroke-width="2.2" stroke-linecap="round"/>
+
+</svg>

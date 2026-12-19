@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Escenas">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Preview / Program top panes -->
+  <rect x="9" y="11" width="20" height="18" rx="3" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <rect x="35" y="11" width="20" height="18" rx="3" stroke="url(#icGold)" stroke-width="2.75"/>
+  <!-- Bottom scene grid -->
+  <rect x="9" y="35" width="13" height="17" rx="2.5" stroke="url(#icBlue)" stroke-width="2.5"/>
+  <rect x="25.5" y="35" width="13" height="17" rx="2.5" stroke="url(#icBlue)" stroke-width="2.5"/>
+  <rect x="42" y="35" width="13" height="17" rx="2.5" stroke="url(#icBlue)" stroke-width="2.5"/>
+
+</svg>

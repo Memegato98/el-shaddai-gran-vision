@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Ajustes">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Primary Gear (Blue/Cyan) -->
+  <circle cx="27" cy="35" r="8" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <path d="M 27 21 L 27 24 M 27 46 L 27 49 M 13 35 L 16 35 M 38 35 L 41 35 M 17.1 25.1 L 19.2 27.2 M 34.8 42.8 L 36.9 44.9 M 36.9 25.1 L 34.8 27.2 M 19.2 42.8 L 17.1 44.9" stroke="url(#icBlue)" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="27" cy="35" r="3" fill="url(#icBlue)"/>
+  <!-- Secondary Gear (Sacred Gold) -->
+  <circle cx="45" cy="21" r="5" stroke="url(#icGold)" stroke-width="2.5"/>
+  <path d="M 45 12 L 45 14.5 M 45 27.5 L 45 30 M 36 21 L 38.5 21 M 51.5 21 L 54 21 M 38.6 14.6 L 40.4 16.4 M 49.6 25.6 L 51.4 27.4 M 51.4 14.6 L 49.6 16.4 M 40.4 25.6 L 38.6 27.4" stroke="url(#icGold)" stroke-width="2.4" stroke-linecap="round"/>
+
+</svg>

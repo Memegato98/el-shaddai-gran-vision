@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Transiciones">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Left scene frame -->
+  <rect x="8" y="15" width="22" height="34" rx="3.5" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <!-- Right scene frame -->
+  <rect x="34" y="15" width="22" height="34" rx="3.5" stroke="url(#icBlue)" stroke-width="2.75" opacity="0.65"/>
+  <!-- Transition arrow in Sacred Gold -->
+  <path d="M 21 32 L 43 32 M 36 25 L 43 32 L 36 39" stroke="url(#icGold)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+</svg>

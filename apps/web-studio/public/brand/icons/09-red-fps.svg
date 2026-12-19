@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Red y FPS">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Speedometer arc -->
+  <path d="M 11 42 A 22 22 0 1 1 53 42" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <!-- Gauge needle -->
+  <path d="M 32 39 L 43 26" stroke="url(#icGold)" stroke-width="2.75" stroke-linecap="round"/>
+  <circle cx="32" cy="39" r="3" fill="url(#icGold)"/>
+  <!-- Signal bars bottom right -->
+  <line x1="21" y1="51" x2="21" y2="48" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <line x1="28" y1="51" x2="28" y2="45" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <line x1="35" y1="51" x2="35" y2="43" stroke="url(#icGold)" stroke-width="2.75" stroke-linecap="round"/>
+  <line x1="42" y1="51" x2="42" y2="40" stroke="url(#icGold)" stroke-width="2.75" stroke-linecap="round"/>
+
+</svg>

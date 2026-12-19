@@ -1,0 +1,33 @@
+appId: org.elshaddai.granvision
+productName: El Shaddai Gran Vision
+copyright: Copyright © 2026 El Shaddai Gran Visión
+directories:
+  output: ../../release
+  buildResources: build
+files:
+  - dist/**/*
+  - package.json
+extraResources:
+  - from: ../web-studio/dist
+    to: web-studio/dist
+  - from: ../mobile-cam/dist
+    to: mobile-cam/dist
+  - from: ../../packages/database/data/el-shaddai.db
+    to: database/el-shaddai.db
+asar: true
+npmRebuild: false
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: "${productName}-${version}-Setup.${ext}"
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+linux:
+  target:
+    - AppImage
+    - deb
+  category: AudioVideo
+  artifactName: "${productName}-${version}.${ext}"

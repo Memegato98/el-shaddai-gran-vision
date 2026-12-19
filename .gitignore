@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+dist-electron/
+out/
+release/
+*.tsbuildinfo
+
+# Local databases & downloaded datasets
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+packages/database/data/
+
+# Environment & IDE
+.env
+.env.local
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<title>El Shaddai Gran Visión — Catálogo SVG</title>
+<style>
+  body { margin:0; font-family: 'Inter', 'Segoe UI', sans-serif; background:#0B132B; color:#F8FAFC; padding:40px; }
+  h1 { margin:0 0 8px; font-size:28px; letter-spacing:1px; }
+  p.sub { color:#94A3B8; margin:0 0 32px; }
+  .logos { display:grid; grid-template-columns: 1fr 2fr; gap:24px; margin-bottom:40px; }
+  .panel { background:#111C3A; border:1px solid #1E293B; border-radius:16px; padding:24px; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:12px; }
+  .panel.light { background:#FFFFFF; color:#0B132B; }
+  .panel svg { max-width:100%; height:auto; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap:18px; }
+  .card { background:#111C3A; border:1px solid #1E293B; border-radius:14px; padding:20px 14px; text-align:center; }
+  .icon-box { width:64px; height:64px; margin:0 auto 12px; }
+  .label { font-weight:600; font-size:14px; margin-bottom:6px; }
+  code { font-size:11px; color:#00E5FF; background:#0B132B; padding:3px 7px; border-radius:6px; }
+</style>
+</head>
+<body>
+  <h1>El Shaddai Gran Visión — Kit Vectorial SVG</h1>
+  <p class="sub">Logo sin cruz (identidad evangélica) + 12 iconos independientes listos para React / Electron.</p>
+  <div class="logos">
+    <div class="panel"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="El Shaddai Gran Visión - Isotipo">
+
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="48%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9E7614"/>
+    </linearGradient>
+    <linearGradient id="goldVertical" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="55%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9E7614"/>
+    </linearGradient>
+    <linearGradient id="cyanBlueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="48%" r="45%">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#00A3FF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0B132B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+
+  <!-- Subtle ambient glow -->
+  <circle cx="256" cy="256" r="215" fill="url(#coreGlow)"/>
+
+  <!-- Outer Sacred Gold Framing Arcs -->
+  <path d="M 148 92 A 196 196 0 0 0 118 394" fill="none" stroke="url(#goldGrad)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 364 92 A 196 196 0 0 1 394 394" fill="none" stroke="url(#goldGrad)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Inner Subtle Tech Ring -->
+  <path d="M 168 118 A 164 164 0 0 0 142 368" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M 344 118 A 164 164 0 0 1 370 368" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- Broadcast Signal Waves (Left) -->
+  <path d="M 150 282 A 118 118 0 0 1 150 176" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 116 304 A 152 152 0 0 1 116 154" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Broadcast Signal Waves (Right) -->
+  <path d="M 362 282 A 118 118 0 0 0 362 176" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 396 304 A 152 152 0 0 0 396 154" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Centerpiece: Stylized Ascending Light / Evangelical Dove-Wing Flame (No Cross) -->
+  <g id="radiant-emblem">
+    <!-- Central ascending flame / light pillar -->
+    <path d="M 256 78 C 276 130, 290 172, 274 226 C 266 246, 260 256, 256 262 C 252 256, 246 246, 238 226 C 222 172, 236 130, 256 78 Z" fill="url(#goldVertical)"/>
+    <!-- Inner bright core -->
+    <path d="M 256 118 C 266 150, 271 178, 263 212 C 259 224, 257 230, 256 234 C 255 230, 253 224, 249 212 C 241 178, 246 150, 256 118 Z" fill="#F8E7A2" opacity="0.7"/>
+    <!-- Left soaring wing / radiance arc -->
+    <path d="M 244 252 C 204 236, 178 196, 180 144 C 202 164, 220 190, 232 222 C 237 235, 241 244, 244 252 Z" fill="url(#goldGrad)"/>
+    <!-- Right soaring wing / radiance arc -->
+    <path d="M 268 252 C 308 236, 334 196, 332 144 C 310 164, 292 190, 280 222 C 275 235, 271 244, 268 252 Z" fill="url(#goldGrad)"/>
+    <!-- Crown star sparkle above flame -->
+    <path d="M 256 44 L 261 58 L 275 63 L 261 68 L 256 82 L 251 68 L 237 63 L 251 58 Z" fill="#F8E7A2"/>
+  </g>
+
+  <!-- Vision Eye & Camera Aperture (Bottom) -->
+  <g id="vision-eye">
+    <!-- Outer eye contour -->
+    <path d="M 122 362 C 166 294, 346 294, 390 362 C 346 430, 166 430, 122 362 Z" fill="#0B132B" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linejoin="round"/>
+    <!-- Inner subtle gold accent on lower lid -->
+    <path d="M 158 378 C 198 416, 314 416, 354 378" fill="none" stroke="url(#goldGrad)" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+    <!-- Iris outer ring -->
+    <circle cx="256" cy="362" r="46" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="7"/>
+    <!-- 6-Blade Camera Aperture Shutter -->
+    <g stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round" opacity="0.95">
+      <line x1="256" y1="319" x2="278" y2="351"/>
+      <line x1="293" y1="340" x2="272" y2="373"/>
+      <line x1="293" y1="384" x2="254" y2="381"/>
+      <line x1="256" y1="405" x2="234" y2="373"/>
+      <line x1="219" y1="384" x2="240" y2="351"/>
+      <line x1="219" y1="340" x2="258" y2="343"/>
+    </g>
+    <!-- Center lens pupil -->
+    <circle cx="256" cy="362" r="15" fill="url(#cyanBlueGrad)"/>
+    <circle cx="251" cy="357" r="4.5" fill="#FFFFFF" opacity="0.9"/>
+  </g>
+
+</svg>
+<code>logos/logo-el-shaddai-isotipo.svg</code></div>
+    <div style="display:flex; flex-direction:column; gap:20px;">
+      <div class="panel"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 320" width="1120" height="320" role="img" aria-label="El Shaddai Gran Visión - Logo Horizontal Dark">
+
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="48%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9E7614"/>
+    </linearGradient>
+    <linearGradient id="goldVertical" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="55%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9E7614"/>
+    </linearGradient>
+    <linearGradient id="cyanBlueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="48%" r="45%">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#00A3FF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0B132B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g transform="translate(20, 12) scale(0.58)">
+
+  <!-- Subtle ambient glow -->
+  <circle cx="256" cy="256" r="215" fill="url(#coreGlow)"/>
+
+  <!-- Outer Sacred Gold Framing Arcs -->
+  <path d="M 148 92 A 196 196 0 0 0 118 394" fill="none" stroke="url(#goldGrad)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 364 92 A 196 196 0 0 1 394 394" fill="none" stroke="url(#goldGrad)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Inner Subtle Tech Ring -->
+  <path d="M 168 118 A 164 164 0 0 0 142 368" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M 344 118 A 164 164 0 0 1 370 368" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- Broadcast Signal Waves (Left) -->
+  <path d="M 150 282 A 118 118 0 0 1 150 176" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 116 304 A 152 152 0 0 1 116 154" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Broadcast Signal Waves (Right) -->
+  <path d="M 362 282 A 118 118 0 0 0 362 176" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 396 304 A 152 152 0 0 0 396 154" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Centerpiece: Stylized Ascending Light / Evangelical Dove-Wing Flame (No Cross) -->
+  <g id="radiant-emblem">
+    <!-- Central ascending flame / light pillar -->
+    <path d="M 256 78 C 276 130, 290 172, 274 226 C 266 246, 260 256, 256 262 C 252 256, 246 246, 238 226 C 222 172, 236 130, 256 78 Z" fill="url(#goldVertical)"/>
+    <!-- Inner bright core -->
+    <path d="M 256 118 C 266 150, 271 178, 263 212 C 259 224, 257 230, 256 234 C 255 230, 253 224, 249 212 C 241 178, 246 150, 256 118 Z" fill="#F8E7A2" opacity="0.7"/>
+    <!-- Left soaring wing / radiance arc -->
+    <path d="M 244 252 C 204 236, 178 196, 180 144 C 202 164, 220 190, 232 222 C 237 235, 241 244, 244 252 Z" fill="url(#goldGrad)"/>
+    <!-- Right soaring wing / radiance arc -->
+    <path d="M 268 252 C 308 236, 334 196, 332 144 C 310 164, 292 190, 280 222 C 275 235, 271 244, 268 252 Z" fill="url(#goldGrad)"/>
+    <!-- Crown star sparkle above flame -->
+    <path d="M 256 44 L 261 58 L 275 63 L 261 68 L 256 82 L 251 68 L 237 63 L 251 58 Z" fill="#F8E7A2"/>
+  </g>
+
+  <!-- Vision Eye & Camera Aperture (Bottom) -->
+  <g id="vision-eye">
+    <!-- Outer eye contour -->
+    <path d="M 122 362 C 166 294, 346 294, 390 362 C 346 430, 166 430, 122 362 Z" fill="#0B132B" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linejoin="round"/>
+    <!-- Inner subtle gold accent on lower lid -->
+    <path d="M 158 378 C 198 416, 314 416, 354 378" fill="none" stroke="url(#goldGrad)" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+    <!-- Iris outer ring -->
+    <circle cx="256" cy="362" r="46" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="7"/>
+    <!-- 6-Blade Camera Aperture Shutter -->
+    <g stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round" opacity="0.95">
+      <line x1="256" y1="319" x2="278" y2="351"/>
+      <line x1="293" y1="340" x2="272" y2="373"/>
+      <line x1="293" y1="384" x2="254" y2="381"/>
+      <line x1="256" y1="405" x2="234" y2="373"/>
+      <line x1="219" y1="384" x2="240" y2="351"/>
+      <line x1="219" y1="340" x2="258" y2="343"/>
+    </g>
+    <!-- Center lens pupil -->
+    <circle cx="256" cy="362" r="15" fill="url(#cyanBlueGrad)"/>
+    <circle cx="251" cy="357" r="4.5" fill="#FFFFFF" opacity="0.9"/>
+  </g>
+
+  </g>
+  <g font-family="'Montserrat', 'Inter', 'Segoe UI', Arial, sans-serif">
+    <text x="348" y="138" font-size="78" font-weight="800" letter-spacing="4" fill="#FFFFFF">EL SHADDAI</text>
+    <text x="348" y="218" font-size="68" font-weight="700" letter-spacing="7">
+      <tspan fill="url(#cyanBlueGrad)">GRAN </tspan>
+      <tspan fill="url(#goldGrad)">VISIÓN</tspan>
+    </text>
+    <line x1="350" y1="242" x2="1040" y2="242" stroke="url(#cyanBlueGrad)" stroke-width="2" opacity="0.35"/>
+    <text x="350" y="276" font-size="22" font-weight="500" letter-spacing="5.5" fill="#94A3B8">SOFTWARE DE TRANSMISIÓN PARA IGLESIAS</text>
+  </g>
+</svg>
+<code>logos/logo-el-shaddai-horizontal-dark.svg</code></div>
+      <div class="panel light"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 320" width="1120" height="320" role="img" aria-label="El Shaddai Gran Visión - Logo Horizontal Light">
+
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="48%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9E7614"/>
+    </linearGradient>
+    <linearGradient id="goldVertical" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="55%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9E7614"/>
+    </linearGradient>
+    <linearGradient id="cyanBlueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="48%" r="45%">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#00A3FF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0B132B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g transform="translate(20, 12) scale(0.58)">
+
+  <!-- Subtle ambient glow -->
+  <circle cx="256" cy="256" r="215" fill="url(#coreGlow)"/>
+
+  <!-- Outer Sacred Gold Framing Arcs -->
+  <path d="M 148 92 A 196 196 0 0 0 118 394" fill="none" stroke="url(#goldGrad)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 364 92 A 196 196 0 0 1 394 394" fill="none" stroke="url(#goldGrad)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Inner Subtle Tech Ring -->
+  <path d="M 168 118 A 164 164 0 0 0 142 368" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M 344 118 A 164 164 0 0 1 370 368" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- Broadcast Signal Waves (Left) -->
+  <path d="M 150 282 A 118 118 0 0 1 150 176" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 116 304 A 152 152 0 0 1 116 154" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Broadcast Signal Waves (Right) -->
+  <path d="M 362 282 A 118 118 0 0 0 362 176" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 396 304 A 152 152 0 0 0 396 154" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Centerpiece: Stylized Ascending Light / Evangelical Dove-Wing Flame (No Cross) -->
+  <g id="radiant-emblem">
+    <!-- Central ascending flame / light pillar -->
+    <path d="M 256 78 C 276 130, 290 172, 274 226 C 266 246, 260 256, 256 262 C 252 256, 246 246, 238 226 C 222 172, 236 130, 256 78 Z" fill="url(#goldVertical)"/>
+    <!-- Inner bright core -->
+    <path d="M 256 118 C 266 150, 271 178, 263 212 C 259 224, 257 230, 256 234 C 255 230, 253 224, 249 212 C 241 178, 246 150, 256 118 Z" fill="#F8E7A2" opacity="0.7"/>
+    <!-- Left soaring wing / radiance arc -->
+    <path d="M 244 252 C 204 236, 178 196, 180 144 C 202 164, 220 190, 232 222 C 237 235, 241 244, 244 252 Z" fill="url(#goldGrad)"/>
+    <!-- Right soaring wing / radiance arc -->
+    <path d="M 268 252 C 308 236, 334 196, 332 144 C 310 164, 292 190, 280 222 C 275 235, 271 244, 268 252 Z" fill="url(#goldGrad)"/>
+    <!-- Crown star sparkle above flame -->
+    <path d="M 256 44 L 261 58 L 275 63 L 261 68 L 256 82 L 251 68 L 237 63 L 251 58 Z" fill="#F8E7A2"/>
+  </g>
+
+  <!-- Vision Eye & Camera Aperture (Bottom) -->
+  <g id="vision-eye">
+    <!-- Outer eye contour -->
+    <path d="M 122 362 C 166 294, 346 294, 390 362 C 346 430, 166 430, 122 362 Z" fill="#0B132B" stroke="url(#cyanBlueGrad)" stroke-width="11" stroke-linejoin="round"/>
+    <!-- Inner subtle gold accent on lower lid -->
+    <path d="M 158 378 C 198 416, 314 416, 354 378" fill="none" stroke="url(#goldGrad)" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+    <!-- Iris outer ring -->
+    <circle cx="256" cy="362" r="46" fill="none" stroke="url(#cyanBlueGrad)" stroke-width="7"/>
+    <!-- 6-Blade Camera Aperture Shutter -->
+    <g stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round" opacity="0.95">
+      <line x1="256" y1="319" x2="278" y2="351"/>
+      <line x1="293" y1="340" x2="272" y2="373"/>
+      <line x1="293" y1="384" x2="254" y2="381"/>
+      <line x1="256" y1="405" x2="234" y2="373"/>
+      <line x1="219" y1="384" x2="240" y2="351"/>
+      <line x1="219" y1="340" x2="258" y2="343"/>
+    </g>
+    <!-- Center lens pupil -->
+    <circle cx="256" cy="362" r="15" fill="url(#cyanBlueGrad)"/>
+    <circle cx="251" cy="357" r="4.5" fill="#FFFFFF" opacity="0.9"/>
+  </g>
+
+  </g>
+  <g font-family="'Montserrat', 'Inter', 'Segoe UI', Arial, sans-serif">
+    <text x="348" y="138" font-size="78" font-weight="800" letter-spacing="4" fill="#0B132B">EL SHADDAI</text>
+    <text x="348" y="218" font-size="68" font-weight="700" letter-spacing="7">
+      <tspan fill="#00A3FF">GRAN </tspan>
+      <tspan fill="#D4AF37">VISIÓN</tspan>
+    </text>
+    <line x1="350" y1="242" x2="1040" y2="242" stroke="#00A3FF" stroke-width="2" opacity="0.3"/>
+    <text x="350" y="276" font-size="22" font-weight="600" letter-spacing="5.5" fill="#475569">SOFTWARE DE TRANSMISIÓN PARA IGLESIAS</text>
+  </g>
+</svg>
+<code>logos/logo-el-shaddai-horizontal-light.svg</code></div>
+    </div>
+  </div>
+  <h2 style="margin-bottom:18px;">Iconografía UI Independiente (12 SVG)</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Transmisión">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Broadcast tower -->
+  <path d="M 32 24 L 22 54 M 32 24 L 42 54" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 25.5 44 L 38.5 44 M 28 35 L 36 35" stroke="url(#icBlue)" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Beacon top -->
+  <circle cx="32" cy="21" r="4" fill="url(#icGold)"/>
+  <!-- Signal waves -->
+  <path d="M 22 29 A 12 12 0 0 1 22 13" stroke="url(#icBlue)" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 15 34 A 20 20 0 0 1 15 8" stroke="url(#icGold)" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 42 29 A 12 12 0 0 0 42 13" stroke="url(#icBlue)" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 49 34 A 20 20 0 0 0 49 8" stroke="url(#icGold)" stroke-width="2.5" stroke-linecap="round"/>
+
+</svg>
+</div>
+      <div class="label">Transmision</div>
+      <code>icons/01-transmision.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Proyector">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Projector body -->
+  <rect x="8" y="21" width="48" height="24" rx="5" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <!-- Feet -->
+  <path d="M 16 45 L 14 49 M 48 45 L 50 49" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <!-- Cooling vents -->
+  <line x1="15" y1="29" x2="26" y2="29" stroke="url(#icBlue)" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="15" y1="34" x2="26" y2="34" stroke="url(#icBlue)" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="15" y1="39" x2="22" y2="39" stroke="url(#icBlue)" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Lens -->
+  <circle cx="42" cy="33" r="8" stroke="url(#icGold)" stroke-width="2.75"/>
+  <circle cx="42" cy="33" r="3" fill="url(#icGold)"/>
+  <!-- Subtle projection light rays -->
+  <path d="M 42 15 L 42 12 M 50 17 L 53 14 M 34 17 L 31 14" stroke="url(#icGold)" stroke-width="2.2" stroke-linecap="round"/>
+
+</svg>
+</div>
+      <div class="label">Proyector</div>
+      <code>icons/02-proyector.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Biblia">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Open book (NO cross — clean evangelical Bible with bookmark ribbon) -->
+  <path d="M 32 18 C 25 14, 15 14, 9 17 L 9 48 C 15 45, 25 45, 32 49 C 39 45, 49 45, 55 48 L 55 17 C 49 14, 39 14, 32 18 Z" stroke="url(#icBlue)" stroke-width="2.75" stroke-linejoin="round"/>
+  <line x1="32" y1="18" x2="32" y2="49" stroke="url(#icBlue)" stroke-width="2.5"/>
+  <!-- Left page text lines -->
+  <line x1="15" y1="25" x2="26" y2="25" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="15" y1="31" x2="26" y2="31" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="15" y1="37" x2="24" y2="37" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Right page text lines -->
+  <line x1="38" y1="25" x2="49" y2="25" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="38" y1="31" x2="49" y2="31" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="38" y1="37" x2="47" y2="37" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Sacred Gold Bookmark Ribbon -->
+  <path d="M 41 15 L 41 26 L 44.5 23 L 48 26 L 48 15" fill="url(#icGold)"/>
+
+</svg>
+</div>
+      <div class="label">Biblia</div>
+      <code>icons/03-biblia.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Himnario">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Songbook / Hymnal frame -->
+  <rect x="13" y="10" width="38" height="44" rx="5" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <line x1="20" y1="10" x2="20" y2="54" stroke="url(#icBlue)" stroke-width="2.2" opacity="0.65"/>
+  <!-- Beamed musical note in Sacred Gold -->
+  <path d="M 31 39 L 31 22 L 44 19 L 44 36" stroke="url(#icGold)" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 31 27 L 44 24" stroke="url(#icGold)" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="28" cy="40" r="3.5" fill="url(#icGold)"/>
+  <circle cx="41" cy="37" r="3.5" fill="url(#icGold)"/>
+
+</svg>
+</div>
+      <div class="label">Himnario</div>
+      <code>icons/04-himnario.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Lower Thirds">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Video frame -->
+  <rect x="8" y="12" width="48" height="40" rx="5" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <!-- Lower-third overlay banner -->
+  <rect x="14" y="34" width="36" height="12" rx="2.5" stroke="url(#icGold)" stroke-width="2.5"/>
+  <!-- Gold accent bar on left -->
+  <rect x="14" y="34" width="5" height="12" rx="1.5" fill="url(#icGold)"/>
+  <!-- Text lines inside lower third -->
+  <line x1="23" y1="38.5" x2="44" y2="38.5" stroke="url(#icBlue)" stroke-width="2.3" stroke-linecap="round"/>
+  <line x1="23" y1="42.5" x2="36" y2="42.5" stroke="url(#icBlue)" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+
+</svg>
+</div>
+      <div class="label">Lower Thirds</div>
+      <code>icons/05-lower-thirds.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Mezclador de Audio">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 3 Vertical Fader Tracks -->
+  <line x1="18" y1="12" x2="18" y2="52" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <line x1="32" y1="12" x2="32" y2="52" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <line x1="46" y1="12" x2="46" y2="52" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <!-- Fader Knobs in Sacred Gold -->
+  <rect x="13" y="20" width="10" height="7" rx="2" fill="#0B132B" stroke="url(#icGold)" stroke-width="2.75"/>
+  <rect x="27" y="35" width="10" height="7" rx="2" fill="#0B132B" stroke="url(#icGold)" stroke-width="2.75"/>
+  <rect x="41" y="25" width="10" height="7" rx="2" fill="#0B132B" stroke="url(#icGold)" stroke-width="2.75"/>
+
+</svg>
+</div>
+      <div class="label">Mezclador</div>
+      <code>icons/06-mezclador.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Cámara IP / QR">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Smartphone camera -->
+  <rect x="10" y="10" width="24" height="44" rx="4.5" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <circle cx="22" cy="24" r="5" stroke="url(#icGold)" stroke-width="2.5"/>
+  <circle cx="22" cy="24" r="1.8" fill="url(#icGold)"/>
+  <line x1="18" y1="48" x2="26" y2="48" stroke="url(#icBlue)" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- QR Code badge on right -->
+  <rect x="40" y="18" width="14" height="14" rx="2" stroke="url(#icGold)" stroke-width="2.2"/>
+  <rect x="43.5" y="21.5" width="3" height="3" fill="url(#icGold)"/>
+  <rect x="48" y="26" width="3" height="3" fill="url(#icGold)"/>
+  <!-- Wireless link arcs -->
+  <path d="M 41 42 A 8 8 0 0 1 53 42" stroke="url(#icBlue)" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M 44 46 A 4 4 0 0 1 50 46" stroke="url(#icBlue)" stroke-width="2.3" stroke-linecap="round"/>
+  <circle cx="47" cy="50" r="1.5" fill="url(#icGold)"/>
+
+</svg>
+</div>
+      <div class="label">Camara Ip</div>
+      <code>icons/07-camara-ip.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Transiciones">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Left scene frame -->
+  <rect x="8" y="15" width="22" height="34" rx="3.5" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <!-- Right scene frame -->
+  <rect x="34" y="15" width="22" height="34" rx="3.5" stroke="url(#icBlue)" stroke-width="2.75" opacity="0.65"/>
+  <!-- Transition arrow in Sacred Gold -->
+  <path d="M 21 32 L 43 32 M 36 25 L 43 32 L 36 39" stroke="url(#icGold)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+</svg>
+</div>
+      <div class="label">Transiciones</div>
+      <code>icons/08-transiciones.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Red y FPS">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Speedometer arc -->
+  <path d="M 11 42 A 22 22 0 1 1 53 42" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <!-- Gauge needle -->
+  <path d="M 32 39 L 43 26" stroke="url(#icGold)" stroke-width="2.75" stroke-linecap="round"/>
+  <circle cx="32" cy="39" r="3" fill="url(#icGold)"/>
+  <!-- Signal bars bottom right -->
+  <line x1="21" y1="51" x2="21" y2="48" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <line x1="28" y1="51" x2="28" y2="45" stroke="url(#icBlue)" stroke-width="2.75" stroke-linecap="round"/>
+  <line x1="35" y1="51" x2="35" y2="43" stroke="url(#icGold)" stroke-width="2.75" stroke-linecap="round"/>
+  <line x1="42" y1="51" x2="42" y2="40" stroke="url(#icGold)" stroke-width="2.75" stroke-linecap="round"/>
+
+</svg>
+</div>
+      <div class="label">Red Fps</div>
+      <code>icons/09-red-fps.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Escenas">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Preview / Program top panes -->
+  <rect x="9" y="11" width="20" height="18" rx="3" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <rect x="35" y="11" width="20" height="18" rx="3" stroke="url(#icGold)" stroke-width="2.75"/>
+  <!-- Bottom scene grid -->
+  <rect x="9" y="35" width="13" height="17" rx="2.5" stroke="url(#icBlue)" stroke-width="2.5"/>
+  <rect x="25.5" y="35" width="13" height="17" rx="2.5" stroke="url(#icBlue)" stroke-width="2.5"/>
+  <rect x="42" y="35" width="13" height="17" rx="2.5" stroke="url(#icBlue)" stroke-width="2.5"/>
+
+</svg>
+</div>
+      <div class="label">Escenas</div>
+      <code>icons/10-escenas.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Buscador Web">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Browser window -->
+  <rect x="8" y="12" width="44" height="34" rx="4.5" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <line x1="8" y1="22" x2="52" y2="22" stroke="url(#icBlue)" stroke-width="2.2"/>
+  <circle cx="14" cy="17" r="1.5" fill="url(#icGold)"/>
+  <circle cx="20" cy="17" r="1.5" fill="url(#icBlue)"/>
+  <!-- Page lines -->
+  <line x1="15" y1="29" x2="28" y2="29" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="15" y1="35" x2="24" y2="35" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Magnifying glass in Sacred Gold -->
+  <circle cx="42" cy="39" r="9" fill="#0B132B" stroke="url(#icGold)" stroke-width="2.75"/>
+  <line x1="48.5" y1="45.5" x2="56" y2="53" stroke="url(#icGold)" stroke-width="3.2" stroke-linecap="round"/>
+
+</svg>
+</div>
+      <div class="label">Buscador</div>
+      <code>icons/11-buscador.svg</code>
+    </div>
+    <div class="card">
+      <div class="icon-box"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Ajustes">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Primary Gear (Blue/Cyan) -->
+  <circle cx="27" cy="35" r="8" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <path d="M 27 21 L 27 24 M 27 46 L 27 49 M 13 35 L 16 35 M 38 35 L 41 35 M 17.1 25.1 L 19.2 27.2 M 34.8 42.8 L 36.9 44.9 M 36.9 25.1 L 34.8 27.2 M 19.2 42.8 L 17.1 44.9" stroke="url(#icBlue)" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="27" cy="35" r="3" fill="url(#icBlue)"/>
+  <!-- Secondary Gear (Sacred Gold) -->
+  <circle cx="45" cy="21" r="5" stroke="url(#icGold)" stroke-width="2.5"/>
+  <path d="M 45 12 L 45 14.5 M 45 27.5 L 45 30 M 36 21 L 38.5 21 M 51.5 21 L 54 21 M 38.6 14.6 L 40.4 16.4 M 49.6 25.6 L 51.4 27.4 M 51.4 14.6 L 49.6 16.4 M 40.4 25.6 L 38.6 27.4" stroke="url(#icGold)" stroke-width="2.4" stroke-linecap="round"/>
+
+</svg>
+</div>
+      <div class="label">Ajustes</div>
+      <code>icons/12-ajustes.svg</code>
+    </div>
+  </div>
+</body>
+</html>

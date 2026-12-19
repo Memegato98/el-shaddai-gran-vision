@@ -1,0 +1,16 @@
+{
+  "name": "@el-shaddai/mobile-cam",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PWA ligera para cámaras móviles vía WebRTC con luz Tally",
+  "scripts": {
+    "dev": "vite --port 4173 --host",
+    "build": "tsc && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2"
+  }
+}

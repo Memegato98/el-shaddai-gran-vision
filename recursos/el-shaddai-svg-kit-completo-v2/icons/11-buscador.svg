@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Buscador Web">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Browser window -->
+  <rect x="8" y="12" width="44" height="34" rx="4.5" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <line x1="8" y1="22" x2="52" y2="22" stroke="url(#icBlue)" stroke-width="2.2"/>
+  <circle cx="14" cy="17" r="1.5" fill="url(#icGold)"/>
+  <circle cx="20" cy="17" r="1.5" fill="url(#icBlue)"/>
+  <!-- Page lines -->
+  <line x1="15" y1="29" x2="28" y2="29" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="15" y1="35" x2="24" y2="35" stroke="url(#icBlue)" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Magnifying glass in Sacred Gold -->
+  <circle cx="42" cy="39" r="9" fill="#0B132B" stroke="url(#icGold)" stroke-width="2.75"/>
+  <line x1="48.5" y1="45.5" x2="56" y2="53" stroke="url(#icGold)" stroke-width="3.2" stroke-linecap="round"/>
+
+</svg>

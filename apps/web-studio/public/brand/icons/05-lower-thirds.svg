@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Lower Thirds">
+  <defs>
+    <linearGradient id="icBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#00A3FF"/>
+    </linearGradient>
+    <linearGradient id="icGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8E7A2"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Video frame -->
+  <rect x="8" y="12" width="48" height="40" rx="5" stroke="url(#icBlue)" stroke-width="2.75"/>
+  <!-- Lower-third overlay banner -->
+  <rect x="14" y="34" width="36" height="12" rx="2.5" stroke="url(#icGold)" stroke-width="2.5"/>
+  <!-- Gold accent bar on left -->
+  <rect x="14" y="34" width="5" height="12" rx="1.5" fill="url(#icGold)"/>
+  <!-- Text lines inside lower third -->
+  <line x1="23" y1="38.5" x2="44" y2="38.5" stroke="url(#icBlue)" stroke-width="2.3" stroke-linecap="round"/>
+  <line x1="23" y1="42.5" x2="36" y2="42.5" stroke="url(#icBlue)" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+
+</svg>

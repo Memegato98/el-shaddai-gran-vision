@@ -1,0 +1,27 @@
+{
+  "name": "@el-shaddai/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "tsc && electron .",
+    "dev": "concurrently -k -n VITE,ELECTRON \"pnpm --filter @el-shaddai/web-studio dev\" \"wait-on http://localhost:5173 && tsc && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "package:win": "electron-builder --config electron-builder.yml --win",
+    "package:linux": "electron-builder --config electron-builder.yml --linux"
+  },
+  "dependencies": {
+    "@el-shaddai/database": "workspace:*",
+    "ws": "^8.18.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.0",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.8.2",
+    "wait-on": "^8.0.3"
+  }
+}

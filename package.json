@@ -1,0 +1,19 @@
+{
+  "name": "el-shaddai-gran-vision",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Suite todo-en-uno de transmisión en vivo y proyección para iglesias - El Shaddai Gran Visión",
+  "scripts": {
+    "dev": "pnpm --filter @el-shaddai/desktop dev",
+    "dev:web": "pnpm --filter @el-shaddai/web-studio dev",
+    "dev:desktop": "pnpm --filter @el-shaddai/desktop dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "db:seed": "pnpm --filter @el-shaddai/database seed",
+    "package:win": "pnpm build && pnpm --filter @el-shaddai/desktop package:win",
+    "package:linux": "pnpm build && pnpm --filter @el-shaddai/desktop package:linux"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

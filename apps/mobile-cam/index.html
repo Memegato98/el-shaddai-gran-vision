@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0B132B" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>El Shaddai — Cámara Móvil</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        background: #0B132B;
+        color: #FFFFFF;
+        font-family: system-ui, -apple-system, sans-serif;
+        height: 100vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      #tally-border {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        border: 8px solid transparent;
+        z-index: 20;
+        transition: border-color 0.2s ease;
+      }
+      #tally-border.program { border-color: #EF4444; }
+      #tally-border.preview { border-color: #00E5FF; }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 14px;
+        background: rgba(11, 19, 43, 0.9);
+        border-bottom: 1px solid rgba(71, 85, 105, 0.5);
+        z-index: 10;
+      }
+      #tally-badge {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        background: #334155;
+      }
+      #tally-badge.program { background: #EF4444; color: #FFFFFF; }
+      #tally-badge.preview { background: #00E5FF; color: #0B132B; }
+      main {
+        position: relative;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #000;
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .controls {
+        position: absolute;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 10px;
+        z-index: 10;
+      }
+      button, input {
+        border: 1px solid rgba(71, 85, 105, 0.8);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      input {
+        background: rgba(11, 19, 43, 0.9);
+        color: #FFFFFF;
+        width: 150px;
+      }
+      button {
+        background: #00A3FF;
+        color: #FFFFFF;
+        cursor: pointer;
+      }
+      button.secondary {
+        background: rgba(11, 19, 43, 0.85);
+        color: #00E5FF;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="tally-border"></div>
+    <header>
+      <div>
+        <div style="font-weight: 700; font-size: 14px;">EL SHADDAI CAM</div>
+        <div id="status-text" style="font-size: 11px; color: #94A3B8;">Desconectado</div>
+      </div>
+      <div id="tally-badge">STANDBY</div>
+    </header>
+    <main>
+      <video id="local-video" autoplay playsinline muted></video>
+      <div class="controls">
+        <input id="cam-name" type="text" value="Cámara Móvil 1" placeholder="Nombre cámara" />
+        <button id="btn-connect" type="button">Conectar</button>
+        <button id="btn-flip" type="button" class="secondary">Voltear</button>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
