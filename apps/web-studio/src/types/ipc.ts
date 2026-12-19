@@ -111,6 +111,24 @@ export type EncoderRateControl = 'cbr' | 'vbr';
 export type EncoderSpeedPreset = 'ultrafast' | 'balanced' | 'quality';
 export type EncoderProfile = 'high' | 'main' | 'baseline';
 
+export interface DependencyStatus {
+  id: string;
+  name: string;
+  description: string;
+  required: boolean;
+  installed: boolean;
+  version?: string;
+  location?: string;
+  canAutoInstall: boolean;
+}
+
+export interface DependencyProgress {
+  id: string;
+  status: 'downloading' | 'extracting' | 'done' | 'error';
+  percent: number;
+  message: string;
+}
+
 export interface SystemOptimizationReport {
   cpuModel: string;
   cpuCores: number;
@@ -183,6 +201,9 @@ export interface ElShaddaiAPI {
   getStreamState: () => Promise<StreamState>;
   onStreamStateChanged: (callback: (state: StreamState) => void) => () => void;
   analyzeSystemOptimal: () => Promise<SystemOptimizationReport>;
+  checkDependencies: () => Promise<DependencyStatus[]>;
+  installDependency: (id: string) => Promise<DependencyStatus[]>;
+  onDependencyProgress: (callback: (progress: DependencyProgress) => void) => () => void;
   getCaptureSources: () => Promise<CaptureSourceInfo[]>;
   getNetworkInterfaces: () => Promise<NetworkInterfaceInfo[]>;
 }

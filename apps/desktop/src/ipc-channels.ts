@@ -38,6 +38,9 @@ export const IPC_CHANNELS = {
   STREAM_GET_STATE: 'stream:get-state',
   STREAM_STATE_CHANGED: 'stream:state-changed',
   SYSTEM_ANALYZE_OPTIMAL: 'system:analyze-optimal',
+  DEPS_CHECK: 'deps:check',
+  DEPS_INSTALL: 'deps:install',
+  DEPS_PROGRESS: 'deps:progress',
   CAPTURE_LIST_SOURCES: 'capture:list-sources',
   NETWORK_LIST_INTERFACES: 'network:list-interfaces',
 } as const;
@@ -141,6 +144,24 @@ export interface NetworkInterfaceInfo {
 export type EncoderRateControl = 'cbr' | 'vbr';
 export type EncoderSpeedPreset = 'ultrafast' | 'balanced' | 'quality';
 export type EncoderProfile = 'high' | 'main' | 'baseline';
+
+export interface DependencyStatus {
+  id: string;
+  name: string;
+  description: string;
+  required: boolean;
+  installed: boolean;
+  version?: string;
+  location?: string;
+  canAutoInstall: boolean;
+}
+
+export interface DependencyProgress {
+  id: string;
+  status: 'downloading' | 'extracting' | 'done' | 'error';
+  percent: number;
+  message: string;
+}
 
 export interface SystemOptimizationReport {
   cpuModel: string;

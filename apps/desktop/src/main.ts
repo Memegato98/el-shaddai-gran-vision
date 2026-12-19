@@ -29,6 +29,11 @@ import {
   encryptStreamKey,
   FfmpegStreamManager,
 } from './stream-manager';
+import {
+  checkDependencies,
+  ensureLocalBinInPath,
+  installDependency,
+} from './dependency-manager';
 
 let mainWindow: BrowserWindow | null = null;
 let projectorWindow: BrowserWindow | null = null;
@@ -436,6 +441,14 @@ function registerIpcHandlers(db: ElShaddaiDatabase): void {
   });
 
   ipcMain.handle(IPC_CHANNELS.NETWORK_LIST_INTERFACES, () => listNetworkInterfaces());
+
+  ensureLocalBinInPath();
+  ipcMain.handle(IPC_CHANNELS.DEPS_CHECK, () => checkDependencies());
+  ipcMain.handle(IPC_CHANNELS.DEPS_INSTALL, async (_event, id: string) => {
+    return installDependency(id, (progress) => {
+      mainWindow?.webContents.send(IPC_CHANNELS.DEPS_PROGRESS, progress);
+    });
+  });
 }
 
 function broadcastDisplayChanges(): void {

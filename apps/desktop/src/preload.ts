@@ -16,6 +16,8 @@ import {
   type BrowserSessionState,
   type CamServerInfo,
   type CaptureSourceInfo,
+  type DependencyProgress,
+  type DependencyStatus,
   type DisplayInfo,
   type EncoderInfo,
   type EncoderProfile,
@@ -83,6 +85,9 @@ export interface ElShaddaiAPI {
   getStreamState: () => Promise<StreamState>;
   onStreamStateChanged: (callback: (state: StreamState) => void) => () => void;
   analyzeSystemOptimal: () => Promise<SystemOptimizationReport>;
+  checkDependencies: () => Promise<DependencyStatus[]>;
+  installDependency: (id: string) => Promise<DependencyStatus[]>;
+  onDependencyProgress: (callback: (progress: DependencyProgress) => void) => () => void;
   getCaptureSources: () => Promise<CaptureSourceInfo[]>;
   getNetworkInterfaces: () => Promise<NetworkInterfaceInfo[]>;
 }
@@ -173,6 +178,17 @@ const api: ElShaddaiAPI = {
     ipcRenderer.send(IPC_CHANNELS.STREAM_SEND_CHUNK, new Uint8Array(chunk)),
   getStreamState: () => ipcRenderer.invoke(IPC_CHANNELS.STREAM_GET_STATE),
   analyzeSystemOptimal: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_ANALYZE_OPTIMAL),
+  checkDependencies: () => ipcRenderer.invoke(IPC_CHANNELS.DEPS_CHECK),
+  installDependency: (id) => ipcRenderer.invoke(IPC_CHANNELS.DEPS_INSTALL, id),
+  onDependencyProgress: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: DependencyProgress) => {
+      callback(progress);
+    };
+    ipcRenderer.on(IPC_CHANNELS.DEPS_PROGRESS, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.DEPS_PROGRESS, listener);
+    };
+  },
   onStreamStateChanged: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, state: StreamState) => {
       callback(state);

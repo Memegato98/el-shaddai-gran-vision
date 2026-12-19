@@ -1,6 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Cpu, RefreshCw, Save, Sparkles, Wifi, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  Cpu,
+  Download,
+  Package,
+  RefreshCw,
+  Save,
+  Sparkles,
+  Wifi,
+  X,
+} from 'lucide-react';
 import type {
+  DependencyProgress,
+  DependencyStatus,
   EncoderInfo,
   EncoderProfile,
   EncoderRateControl,
@@ -82,6 +94,10 @@ interface SettingsModalProps {
   onClose: () => void;
   settings: Record<string, string>;
   encoderInfo: EncoderInfo | null;
+  dependencies?: DependencyStatus[];
+  onRefreshDependencies?: () => Promise<void>;
+  onInstallDependency?: (id: string) => Promise<void>;
+  onOpenDependencies?: () => void;
   onSaveSettings: (next: Record<string, string>) => Promise<void>;
 }
 
@@ -90,6 +106,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   settings,
   encoderInfo,
+  dependencies = [],
+  onRefreshDependencies,
+  onInstallDependency,
+  onOpenDependencies,
   onSaveSettings,
 }) => {
   const [churchName, setChurchName] = useState('Iglesia El Shaddai Gran Visión');
@@ -109,7 +129,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [interfaces, setInterfaces] = useState<NetworkInterfaceInfo[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisReport, setAnalysisReport] = useState<SystemOptimizationReport | null>(null);
+  const [checkingDeps, setCheckingDeps] = useState(false);
+  const [installingDepId, setInstallingDepId] = useState<string | null>(null);
+  const [depProgress, setDepProgress] = useState<DependencyProgress | null>(null);
+  const [depError, setDepError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !window.elShaddaiAPI?.onDependencyProgress) return;
+    return window.elShaddaiAPI.onDependencyProgress((next) => {
+      setDepProgress(next);
+    });
+  }, [isOpen]);
 
   const refreshInterfaces = () => {
     window.elShaddaiAPI?.getNetworkInterfaces().then(setInterfaces).catch(() => undefined);
@@ -540,22 +571,164 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-surface-gray/60 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-text-pure"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex items-center gap-1.5 rounded-xl bg-accent-blue px-4 py-2 font-heading text-xs font-bold text-text-pure shadow-glow-blue hover:bg-accent-blue/90 disabled:opacity-50"
-            >
-              <Save className="h-3.5 w-3.5" />
-              {saving ? 'Guardando...' : 'Guardar Configuraciones'}
-            </button>
+          {/* Complementos del Sistema (FFmpeg / Encoders) */}
+          <div className="rounded-xl border border-surface-gray/40 bg-slate-900/60 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-accent-gold">
+                <Package className="h-3.5 w-3.5" />
+                Complementos Necesarios
+              </div>
+              {onRefreshDependencies && (
+                <button
+                  type="button"
+                  disabled={checkingDeps || Boolean(installingDepId)}
+                  onClick={async () => {
+                    setCheckingDeps(true);
+                    setDepError(null);
+                    try {
+                      await onRefreshDependencies();
+                    } finally {
+                      setCheckingDeps(false);
+                    }
+                  }}
+                  className="flex items-center gap-1 rounded-lg border border-surface-gray/50 px-2 py-1 text-[10px] text-slate-300 hover:border-accent-cyan hover:text-text-pure disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${checkingDeps ? 'animate-spin' : ''}`} />
+                  Comprobar
+                </button>
+              )}
+            </div>
+
+            {dependencies.length === 0 ? (
+              <div className="text-[11px] text-slate-400">
+                {window.elShaddaiAPI
+                  ? 'Pulsa "Comprobar" para verificar FFmpeg y codificadores.'
+                  : 'Disponible en la aplicación de escritorio (Electron).'}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {dependencies.map((dep) => {
+                  const isInstallingThis = installingDepId === dep.id;
+                  return (
+                    <div
+                      key={dep.id}
+                      className="rounded-lg border border-surface-gray/40 bg-midnight/80 px-3 py-2 text-[11px]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-text-pure">{dep.name}</span>
+                            {dep.installed ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Instalado
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                                {dep.required ? 'Falta (Requerido)' : 'Pendiente'}
+                              </span>
+                            )}
+                          </div>
+                          {(dep.version || dep.location) && (
+                            <div className="mt-0.5 text-[10px] text-slate-400">
+                              {dep.version ? `${dep.version}` : ''}
+                              {dep.version && dep.location ? ' • ' : ''}
+                              {dep.location ?? ''}
+                            </div>
+                          )}
+                        </div>
+
+                        {!dep.installed && dep.canAutoInstall && onInstallDependency && (
+                          <button
+                            type="button"
+                            disabled={Boolean(installingDepId)}
+                            onClick={async () => {
+                              setInstallingDepId(dep.id);
+                              setDepError(null);
+                              setDepProgress({
+                                id: dep.id,
+                                status: 'downloading',
+                                percent: 0,
+                                message: 'Iniciando descarga...',
+                              });
+                              try {
+                                await onInstallDependency(dep.id);
+                              } catch (err) {
+                                setDepError(
+                                  (err as Error).message || 'Error al instalar complemento'
+                                );
+                              } finally {
+                                setInstallingDepId(null);
+                              }
+                            }}
+                            className="flex items-center gap-1 rounded-lg bg-accent-blue px-2.5 py-1 text-[10px] font-bold text-text-pure hover:bg-accent-blue/90 disabled:opacity-50"
+                          >
+                            <Download className="h-3 w-3" />
+                            {isInstallingThis ? 'Instalando...' : 'Descargar e Instalar'}
+                          </button>
+                        )}
+                      </div>
+
+                      {isInstallingThis && depProgress && (
+                        <div className="mt-2 space-y-1">
+                          <div className="flex justify-between text-[10px] text-slate-300">
+                            <span>{depProgress.message}</span>
+                            <span>{depProgress.percent}%</span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className="h-full bg-accent-cyan transition-all duration-200"
+                              style={{ width: `${depProgress.percent}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {depError && (
+              <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-[11px] text-red-300">
+                {depError}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            {onOpenDependencies ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenDependencies();
+                }}
+                className="flex items-center gap-1.5 rounded-xl border border-accent-cyan/50 bg-accent-cyan/10 px-3 py-2 text-xs font-semibold text-accent-cyan hover:bg-accent-cyan/20"
+              >
+                <Package className="h-3.5 w-3.5" />
+                Complementos (FFmpeg)
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-surface-gray/60 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-text-pure"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex items-center gap-1.5 rounded-xl bg-accent-blue px-4 py-2 font-heading text-xs font-bold text-text-pure shadow-glow-blue hover:bg-accent-blue/90 disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {saving ? 'Guardando...' : 'Guardar Configuraciones'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

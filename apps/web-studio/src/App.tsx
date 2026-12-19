@@ -20,11 +20,13 @@ import { MobileCamModal } from './components/MobileCamModal';
 import { StreamTargetsModal } from './components/StreamTargetsModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SceneEditorModal } from './components/SceneEditorModal';
+import { DependenciesModal } from './components/DependenciesModal';
 import { connectStudioWebRtcSignaling } from './utils/mobileCamStreams';
 import type { TransitionMode } from '@el-shaddai/video-engine';
 import type {
   BrowserSessionState,
   CamServerInfo,
+  DependencyStatus,
   DisplayInfo,
   EncoderInfo,
   HardwareEncoder,
@@ -104,6 +106,8 @@ export const App: React.FC = () => {
   const [camModalOpen, setCamModalOpen] = useState(false);
   const [targetsModalOpen, setTargetsModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [depsModalOpen, setDepsModalOpen] = useState(false);
+  const [dependencies, setDependencies] = useState<DependencyStatus[]>([]);
   const [settingsMap, setSettingsMap] = useState<Record<string, string>>({});
   const [encoderInfo, setEncoderInfo] = useState<EncoderInfo | null>(null);
   const [streamState, setStreamState] = useState<StreamState>({
@@ -259,6 +263,16 @@ export const App: React.FC = () => {
       if (firstScene) {
         setPreviewSceneId(firstScene.id);
         setProgramSceneId(firstScene.id);
+      }
+
+      if (api.checkDependencies) {
+        const deps = await api.checkDependencies();
+        if (active) {
+          setDependencies(deps);
+          if (deps.some((d) => d.required && !d.installed)) {
+            setDepsModalOpen(true);
+          }
+        }
       }
     }
 
@@ -865,6 +879,28 @@ export const App: React.FC = () => {
         onClose={() => setSettingsModalOpen(false)}
         settings={settingsMap}
         encoderInfo={encoderInfo}
+        dependencies={dependencies}
+        onRefreshDependencies={async () => {
+          if (!api?.checkDependencies) return;
+          const deps = await api.checkDependencies();
+          setDependencies(deps);
+          const enc = await api.detectEncoders();
+          setEncoderInfo(enc);
+        }}
+        onInstallDependency={async (id) => {
+          if (!api?.installDependency) return;
+          const deps = await api.installDependency(id);
+          setDependencies(deps);
+          const enc = await api.detectEncoders();
+          setEncoderInfo(enc);
+        }}
+        onOpenDependencies={async () => {
+          if (api?.checkDependencies) {
+            const deps = await api.checkDependencies();
+            setDependencies(deps);
+          }
+          setDepsModalOpen(true);
+        }}
         onSaveSettings={async (next) => {
           const networkChanged =
             next.network_interface_ip !== settingsMap.network_interface_ip ||
@@ -881,6 +917,26 @@ export const App: React.FC = () => {
               setCamServerInfo(restarted);
             }
           }
+        }}
+      />
+
+      <DependenciesModal
+        isOpen={depsModalOpen}
+        onClose={() => setDepsModalOpen(false)}
+        dependencies={dependencies}
+        onRefresh={async () => {
+          if (!api?.checkDependencies) return;
+          const deps = await api.checkDependencies();
+          setDependencies(deps);
+          const enc = await api.detectEncoders();
+          setEncoderInfo(enc);
+        }}
+        onInstall={async (id) => {
+          if (!api?.installDependency) return;
+          const deps = await api.installDependency(id);
+          setDependencies(deps);
+          const enc = await api.detectEncoders();
+          setEncoderInfo(enc);
         }}
       />
     </div>
