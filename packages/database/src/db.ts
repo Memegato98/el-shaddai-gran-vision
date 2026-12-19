@@ -10,6 +10,7 @@ import type {
   LowerThird,
   LowerThirdInput,
   Scene,
+  SceneInput,
   Setting,
   StreamTarget,
   StreamTargetInput,
@@ -101,7 +102,7 @@ export class ElShaddaiDatabase {
       .all(like, like, limit) as BibleVerse[];
   }
 
-  searchHymns(query = '', limit = 50): Hymn[] {
+  searchHymns(query = '', limit = 500): Hymn[] {
     const trimmed = query.trim();
     if (!trimmed) {
       return this.db
@@ -132,6 +133,52 @@ export class ElShaddaiDatabase {
     return this.db
       .prepare('SELECT * FROM scenes ORDER BY sort_order ASC, id ASC')
       .all() as Scene[];
+  }
+
+  createScene(input: SceneInput): Scene {
+    const info = this.db
+      .prepare(
+        `INSERT INTO scenes (name, sort_order, sources_json, transition_type, transition_ms)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(
+        input.name.trim(),
+        input.sort_order ?? 10,
+        input.sources_json ?? '[]',
+        input.transition_type ?? 'fade',
+        input.transition_ms ?? 300
+      );
+    return this.db
+      .prepare('SELECT * FROM scenes WHERE id = ?')
+      .get(Number(info.lastInsertRowid)) as Scene;
+  }
+
+  updateScene(id: number, input: Partial<SceneInput>): Scene {
+    const current = this.db.prepare('SELECT * FROM scenes WHERE id = ?').get(id) as
+      | Scene
+      | undefined;
+    if (!current) {
+      throw new Error(`Escena ${id} no encontrada`);
+    }
+    this.db
+      .prepare(
+        `UPDATE scenes
+         SET name = ?, sort_order = ?, sources_json = ?, transition_type = ?, transition_ms = ?
+         WHERE id = ?`
+      )
+      .run(
+        input.name?.trim() ?? current.name,
+        input.sort_order ?? current.sort_order,
+        input.sources_json ?? current.sources_json,
+        input.transition_type ?? current.transition_type,
+        input.transition_ms ?? current.transition_ms,
+        id
+      );
+    return this.db.prepare('SELECT * FROM scenes WHERE id = ?').get(id) as Scene;
+  }
+
+  deleteScene(id: number): void {
+    this.db.prepare('DELETE FROM scenes WHERE id = ?').run(id);
   }
 
   getLowerThirds(): LowerThird[] {

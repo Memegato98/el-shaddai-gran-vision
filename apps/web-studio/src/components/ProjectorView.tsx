@@ -73,34 +73,55 @@ export const ProjectorView: React.FC = () => {
           </div>
         )}
 
-        {payload.kind === 'verse' && (
-          <div className="flex flex-col items-center gap-8">
-            <p className="font-heading text-4xl font-semibold leading-snug text-text-pure md:text-5xl">
-              “{payload.lines?.join(' ') ?? ''}”
-            </p>
-            {payload.reference && (
-              <span className="rounded-full border border-accent-gold/50 bg-accent-gold/10 px-6 py-2 font-heading text-2xl font-bold uppercase tracking-widest text-accent-gold">
-                {payload.reference}
-              </span>
-            )}
-          </div>
-        )}
-
-        {payload.kind === 'hymn' && (
-          <div className="flex flex-col items-center gap-6">
-            {payload.title && (
-              <div className="rounded-full border border-accent-gold/40 bg-accent-gold/10 px-5 py-1.5 font-heading text-lg font-bold uppercase tracking-widest text-accent-gold">
-                {payload.title}
-                {payload.subtitle ? ` • ${payload.subtitle}` : ''}
-              </div>
-            )}
-            <div className="space-y-3 font-heading text-4xl font-semibold leading-snug text-text-pure md:text-5xl">
-              {(payload.lines ?? []).map((line, i) => (
-                <p key={i}>{line}</p>
-              ))}
+        {payload.kind === 'verse' && (() => {
+          const text = payload.lines?.join(' ') ?? '';
+          const sizeClass =
+            text.length > 320
+              ? 'text-xl md:text-2xl'
+              : text.length > 180
+                ? 'text-2xl md:text-3xl'
+                : text.length > 90
+                  ? 'text-3xl md:text-4xl'
+                  : 'text-4xl md:text-5xl';
+          return (
+            <div className="flex max-h-[82vh] flex-col items-center justify-center gap-6">
+              <p className={`font-heading font-semibold leading-snug text-text-pure ${sizeClass}`}>
+                “{text}”
+              </p>
+              {payload.reference && (
+                <span className="shrink-0 rounded-full border border-accent-gold/50 bg-accent-gold/10 px-6 py-2 font-heading text-xl font-bold uppercase tracking-widest text-accent-gold md:text-2xl">
+                  {payload.reference}
+                </span>
+              )}
             </div>
-          </div>
-        )}
+          );
+        })()}
+
+        {payload.kind === 'hymn' && (() => {
+          const totalChars = (payload.lines ?? []).join(' ').length;
+          const lineCount = payload.lines?.length ?? 0;
+          const sizeClass =
+            lineCount > 6 || totalChars > 260
+              ? 'text-xl md:text-2xl'
+              : lineCount > 4 || totalChars > 150
+                ? 'text-2xl md:text-3xl'
+                : 'text-3xl md:text-5xl';
+          return (
+            <div className="flex max-h-[84vh] flex-col items-center justify-center gap-5">
+              {payload.title && (
+                <div className="shrink-0 rounded-full border border-accent-gold/40 bg-accent-gold/10 px-5 py-1.5 font-heading text-base font-bold uppercase tracking-widest text-accent-gold md:text-lg">
+                  {payload.title}
+                  {payload.subtitle ? ` • ${payload.subtitle}` : ''}
+                </div>
+              )}
+              <div className={`space-y-2.5 font-heading font-semibold leading-snug text-text-pure ${sizeClass}`}>
+                {(payload.lines ?? []).map((line, i) => (
+                  <p key={i}>{line}</p>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Lower Third Overlay */}

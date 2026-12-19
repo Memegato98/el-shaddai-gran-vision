@@ -22,13 +22,28 @@ function setTally(state: TallyState): void {
 }
 
 async function startCamera(): Promise<void> {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error('La cámara requiere HTTPS. Acepta el certificado de seguridad.');
+  }
   if (stream) {
     stream.getTracks().forEach((t) => t.stop());
   }
-  stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-    audio: false,
-  });
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode,
+        width: { ideal: 1920, min: 1280 },
+        height: { ideal: 1080, min: 720 },
+        frameRate: { ideal: 30, max: 30 },
+      },
+      audio: false,
+    });
+  } catch {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
+  }
   videoEl.srcObject = stream;
 }
 
@@ -77,7 +92,19 @@ async function createAndSendOffer(): Promise<void> {
   pc = new RTCPeerConnection();
   if (stream) {
     for (const track of stream.getTracks()) {
-      pc.addTrack(track, stream);
+      if ('contentHint' in track) {
+        track.contentHint = 'motion';
+      }
+      const sender = pc.addTrack(track, stream);
+      if (track.kind === 'video') {
+        const params = sender.getParameters();
+        if (!params.encodings || params.encodings.length === 0) {
+          params.encodings = [{}];
+        }
+        params.encodings[0]!.maxBitrate = 6_000_000;
+        params.degradationPreference = 'maintain-resolution';
+        sender.setParameters(params).catch(() => undefined);
+      }
     }
   }
   pc.onicecandidate = (e) => {

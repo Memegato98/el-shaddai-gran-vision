@@ -1,18 +1,20 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, screen } from 'electron';
+import { app, BrowserWindow, desktopCapturer, ipcMain, screen } from 'electron';
 import {
   createDatabase,
   type ElShaddaiDatabase,
   type HymnImportItem,
   type LowerThirdInput,
+  type SceneInput,
   type StreamTargetInput,
 } from '@el-shaddai/database';
 import {
   IPC_CHANNELS,
   type BrowserSessionState,
   type CamServerInfo,
+  type CaptureSourceInfo,
   type DisplayInfo,
   type HardwareEncoder,
   type ProjectorPayload,
@@ -20,8 +22,9 @@ import {
   type SystemTelemetry,
   type TallyState,
 } from './ipc-channels';
-import { MobileCamServer } from './cam-server';
+import { listNetworkInterfaces, MobileCamServer } from './cam-server';
 import {
+  analyzeSystemForStream,
   detectHardwareEncoders,
   encryptStreamKey,
   FfmpegStreamManager,
@@ -106,6 +109,7 @@ function broadcastProjectorState(): void {
   if (projectorWindow && !projectorWindow.isDestroyed()) {
     projectorWindow.webContents.send(IPC_CHANNELS.PROJECTOR_STATE_CHANGED, projectorState);
   }
+  camServer.broadcastProjector(projectorState);
 }
 
 function broadcastBrowserState(): void {
@@ -323,7 +327,11 @@ function registerIpcHandlers(db: ElShaddaiDatabase): void {
   ipcMain.handle(IPC_CHANNELS.BROWSER_GET_STATE, () => browserState);
 
   ipcMain.handle(IPC_CHANNELS.CAM_START_SERVER, async () => {
-    const { url, wsUrl } = await camServer.start(4173);
+    const settings = db.getSettings();
+    const preferredIp = settings.network_interface_ip || 'auto';
+    const port = Number(settings.cam_server_port || 4173);
+    const { url, wsUrl } = await camServer.start({ port, preferredIp });
+    camServer.broadcastProjector(projectorState);
     camServerInfo = {
       running: true,
       url,
@@ -370,13 +378,39 @@ function registerIpcHandlers(db: ElShaddaiDatabase): void {
     db.deleteStreamTarget(id);
   });
 
+  ipcMain.handle(IPC_CHANNELS.DB_CREATE_SCENE, (_event, input: SceneInput) =>
+    db.createScene(input)
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.DB_UPDATE_SCENE,
+    (_event, payload: { id: number; input: Partial<SceneInput> }) =>
+      db.updateScene(payload.id, payload.input)
+  );
+
+  ipcMain.handle(IPC_CHANNELS.DB_DELETE_SCENE, (_event, id: number) => {
+    db.deleteScene(id);
+  });
+
   ipcMain.handle(IPC_CHANNELS.STREAM_DETECT_ENCODERS, () => detectHardwareEncoders());
+  ipcMain.handle(IPC_CHANNELS.SYSTEM_ANALYZE_OPTIMAL, () => analyzeSystemForStream());
 
   ipcMain.handle(
     IPC_CHANNELS.STREAM_START,
     (
       _event,
-      options?: { bitrateKbps?: number; fps?: number; encoder?: HardwareEncoder | 'auto' }
+      options?: {
+        bitrateKbps?: number;
+        fps?: number;
+        encoder?: HardwareEncoder | 'auto';
+        resolution?: string;
+        audioBitrateKbps?: number;
+        rateControl?: 'cbr' | 'vbr';
+        encoderPreset?: 'ultrafast' | 'balanced' | 'quality';
+        keyintSec?: number;
+        profile?: 'high' | 'main' | 'baseline';
+        autoReconnect?: boolean;
+      }
     ) => streamManager.start(db.getStreamTargets(), options)
   );
 
@@ -387,6 +421,21 @@ function registerIpcHandlers(db: ElShaddaiDatabase): void {
   });
 
   ipcMain.handle(IPC_CHANNELS.STREAM_GET_STATE, () => streamManager.getState());
+
+  ipcMain.handle(IPC_CHANNELS.CAPTURE_LIST_SOURCES, async (): Promise<CaptureSourceInfo[]> => {
+    const sources = await desktopCapturer.getSources({
+      types: ['screen', 'window'],
+      thumbnailSize: { width: 320, height: 180 },
+    });
+    return sources.map((src) => ({
+      id: src.id,
+      name: src.name,
+      kind: src.id.startsWith('screen:') ? 'screen' : 'window',
+      thumbnailDataUrl: src.thumbnail.toDataURL(),
+    }));
+  });
+
+  ipcMain.handle(IPC_CHANNELS.NETWORK_LIST_INTERFACES, () => listNetworkInterfaces());
 }
 
 function broadcastDisplayChanges(): void {
@@ -436,6 +485,15 @@ async function createMainWindow(): Promise<void> {
     await mainWindow.loadFile(indexHtml);
   }
 }
+
+app.on('certificate-error', (event, _webContents, url, _error, _certificate, callback) => {
+  if (url.startsWith('https://127.0.0.1:4173') || url.startsWith('wss://127.0.0.1:4173')) {
+    event.preventDefault();
+    callback(true);
+    return;
+  }
+  callback(false);
+});
 
 app.whenReady().then(async () => {
   const dbPath = path.join(app.getPath('userData'), 'el-shaddai.db');

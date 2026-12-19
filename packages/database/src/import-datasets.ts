@@ -258,3 +258,51 @@ export function importHymnsFromDirectory(db: Database.Database, dirPath: string)
   run();
   return count;
 }
+
+interface InspiradoJsonItem {
+  number: number | null;
+  title: string;
+  category?: string;
+  author?: string | null;
+  musical_key?: string | null;
+  slides: HymnSlide[];
+}
+
+export function importHimnarioInspiradoFromFile(
+  db: Database.Database,
+  filePath: string
+): number {
+  if (!fs.existsSync(filePath)) return 0;
+  const items = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as InspiradoJsonItem[];
+  if (!Array.isArray(items) || items.length === 0) return 0;
+
+  const currentCount = db
+    .prepare("SELECT COUNT(*) as c FROM hymns WHERE category = 'Himnario Inspirado'")
+    .get() as { c: number };
+  if (currentCount.c >= 300) return 0;
+
+  const insert = db.prepare(
+    'INSERT INTO hymns (number, title, category, author, musical_key, slides_json) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+
+  let count = 0;
+  const run = db.transaction(() => {
+    db.prepare('DELETE FROM hymns').run();
+    for (const item of items) {
+      if (!item.title?.trim() || !Array.isArray(item.slides) || item.slides.length === 0) {
+        continue;
+      }
+      insert.run(
+        item.number ?? null,
+        item.title.trim(),
+        item.category || 'Himnario Inspirado',
+        item.author ?? null,
+        item.musical_key ?? null,
+        JSON.stringify(item.slides)
+      );
+      count++;
+    }
+  });
+  run();
+  return count;
+}

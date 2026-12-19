@@ -7,26 +7,30 @@ import type {
   LowerThird,
   LowerThirdInput,
   Scene,
+  SceneInput,
+  SceneSource,
   StreamTarget,
   StreamTargetInput,
 } from '@el-shaddai/database';
 import { TopBar } from './components/TopBar';
-import { SimplifiedMode } from './components/SimplifiedMode';
 import { TechnicalMode } from './components/TechnicalMode';
 import { ProjectorView } from './components/ProjectorView';
 import { LowerThirdEditorModal } from './components/LowerThirdEditorModal';
 import { MobileCamModal } from './components/MobileCamModal';
 import { StreamTargetsModal } from './components/StreamTargetsModal';
+import { SettingsModal } from './components/SettingsModal';
+import { SceneEditorModal } from './components/SceneEditorModal';
+import { connectStudioWebRtcSignaling } from './utils/mobileCamStreams';
 import type { TransitionMode } from '@el-shaddai/video-engine';
 import type {
   BrowserSessionState,
   CamServerInfo,
   DisplayInfo,
   EncoderInfo,
+  HardwareEncoder,
   ProjectorPayload,
   ProjectorState,
   StreamState,
-  StudioMode,
   SystemTelemetry,
   TallyState,
 } from './types/ipc';
@@ -61,7 +65,6 @@ export const App: React.FC = () => {
   }
 
   const api = window.elShaddaiAPI;
-  const [mode, setMode] = useState<StudioMode>('simplified');
   const [isStreaming, setIsStreaming] = useState(false);
   const [churchName, setChurchName] = useState('Iglesia El Shaddai Gran Visión');
 
@@ -79,6 +82,7 @@ export const App: React.FC = () => {
   const [previewSceneId, setPreviewSceneId] = useState<number | null>(null);
   const [programSceneId, setProgramSceneId] = useState<number | null>(null);
   const [lastTransitionMode, setLastTransitionMode] = useState<TransitionMode>('fade');
+  const [lastTransitionMs, setLastTransitionMs] = useState<number>(350);
   const [activeLowerThirdId, setActiveLowerThirdId] = useState<number | null>(null);
 
   const [projectorState, setProjectorState] = useState<ProjectorState>({
@@ -95,8 +99,12 @@ export const App: React.FC = () => {
 
   const [ltModalOpen, setLtModalOpen] = useState(false);
   const [editingLt, setEditingLt] = useState<LowerThird | null>(null);
+  const [sceneModalOpen, setSceneModalOpen] = useState(false);
+  const [editingScene, setEditingScene] = useState<Scene | null>(null);
   const [camModalOpen, setCamModalOpen] = useState(false);
   const [targetsModalOpen, setTargetsModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [settingsMap, setSettingsMap] = useState<Record<string, string>>({});
   const [encoderInfo, setEncoderInfo] = useState<EncoderInfo | null>(null);
   const [streamState, setStreamState] = useState<StreamState>({
     isStreaming: false,
@@ -108,8 +116,13 @@ export const App: React.FC = () => {
     activeTargetsCount: 0,
     lastError: null,
   });
+
   const programCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamAudioCtxRef = useRef<AudioContext | null>(null);
+  const lastReconnectSeqRef = useRef<number>(0);
+  const startMediaRecorderRef = useRef<(() => Promise<void>) | null>(null);
+
   const [camServerInfo, setCamServerInfo] = useState<CamServerInfo>({
     running: false,
     url: '',
@@ -121,7 +134,76 @@ export const App: React.FC = () => {
     let active = true;
 
     async function loadInitialData() {
-      if (!api) return;
+      if (!api) {
+        setBibles([
+          {
+            id: 1,
+            code: 'RVR1960',
+            name: 'Reina-Valera 1960',
+            language: 'es',
+            is_default: 1,
+          },
+        ]);
+        setSelectedBibleId(1);
+        setVerses([
+          {
+            id: 1,
+            bible_id: 1,
+            book_number: 43,
+            book_name: 'Juan',
+            chapter: 3,
+            verse: 16,
+            text: 'Porque de tal manera amó Dios al mundo, que ha dado a su Hijo unigénito, para que todo aquel que en él cree, no se pierda, mas tenga vida eterna.',
+          },
+          {
+            id: 2,
+            bible_id: 1,
+            book_number: 19,
+            book_name: 'Salmos',
+            chapter: 23,
+            verse: 1,
+            text: 'Jehová es mi pastor; nada me faltará.',
+          },
+        ]);
+        setHymns([
+          {
+            id: 1,
+            number: 1,
+            title: 'Santo, Santo, Santo',
+            author: 'Himnario Inspirado',
+            category: 'Adoración',
+            musical_key: 'G',
+            slides_json: JSON.stringify([
+              { type: 'verse', label: 'Estrofa 1', lines: ['¡Santo! ¡Santo! ¡Santo! Señor Omnipotente,', 'siempre el labio mío loores te dará.'] },
+              { type: 'chorus', label: 'Coro', lines: ['¡Santo! ¡Santo! ¡Santo! Te adoro reverente,', 'Dios en tres personas, bendita Trinidad.'] },
+            ]),
+            created_at: new Date().toISOString(),
+          },
+        ]);
+        setLowerThirds([
+          {
+            id: 1,
+            title: 'Bienvenidos',
+            subtitle: 'Iglesia El Shaddai Gran Visión',
+            theme: 'royal',
+            config_json: '{}',
+            is_favorite: 1,
+          },
+        ]);
+        setScenes([
+          {
+            id: 1,
+            name: 'Inicio Culto',
+            sort_order: 1,
+            transition_type: 'fade',
+            transition_ms: 350,
+            sources_json: JSON.stringify([]),
+          },
+        ]);
+        setPreviewSceneId(1);
+        setProgramSceneId(1);
+        return;
+      }
 
       const [
         snapshot,
@@ -171,9 +253,7 @@ export const App: React.FC = () => {
       if (snapshot.settings.church_name) {
         setChurchName(snapshot.settings.church_name);
       }
-      if (snapshot.settings.studio_mode === 'technical') {
-        setMode('technical');
-      }
+      setSettingsMap(snapshot.settings);
 
       const firstScene = snapshot.scenes[0];
       if (firstScene) {
@@ -199,6 +279,22 @@ export const App: React.FC = () => {
     const unsubStream = api?.onStreamStateChanged((next) => {
       setStreamState(next);
       setIsStreaming(next.isStreaming);
+      if (
+        next.isStreaming &&
+        typeof next.reconnectSeq === 'number' &&
+        next.reconnectSeq > lastReconnectSeqRef.current
+      ) {
+        lastReconnectSeqRef.current = next.reconnectSeq;
+        startMediaRecorderRef.current?.().catch(() => undefined);
+      }
+      if (!next.isStreaming && mediaRecorderRef.current) {
+        if (mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        }
+        mediaRecorderRef.current = null;
+        streamAudioCtxRef.current?.close().catch(() => undefined);
+        streamAudioCtxRef.current = null;
+      }
     });
 
     const interval = setInterval(async () => {
@@ -219,13 +315,51 @@ export const App: React.FC = () => {
     };
   }, [api]);
 
-  const handleModeChange = useCallback(
-    (nextMode: StudioMode) => {
-      setMode(nextMode);
-      api?.setSetting('studio_mode', nextMode);
-    },
-    [api]
-  );
+  // Persistent WebRTC signaling for QR mobile cameras while server is running
+  useEffect(() => {
+    if (!camServerInfo.running || !camServerInfo.wsUrl) return;
+    return connectStudioWebRtcSignaling(camServerInfo.wsUrl);
+  }, [camServerInfo.running, camServerInfo.wsUrl]);
+
+  // Auto-sync Tally state (STANDBY / PREVIEW / AL AIRE) to connected mobile cameras
+  useEffect(() => {
+    if (!api || !camServerInfo.running || camServerInfo.cams.length === 0) return;
+
+    const extractMobileCamIds = (sceneId: number | null): Set<string> => {
+      const ids = new Set<string>();
+      if (sceneId == null) return ids;
+      const scene = scenes.find((s) => s.id === sceneId);
+      if (!scene?.sources_json) return ids;
+      try {
+        const parsed = JSON.parse(scene.sources_json);
+        if (Array.isArray(parsed)) {
+          for (const src of parsed as SceneSource[]) {
+            if (src.type === 'mobile-cam' && src.visible !== false) {
+              const targetId = src.captureSourceId || src.deviceId;
+              if (targetId) ids.add(targetId);
+            }
+          }
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+      return ids;
+    };
+
+    const programCamIds = extractMobileCamIds(programSceneId);
+    const previewCamIds = extractMobileCamIds(previewSceneId);
+
+    for (const cam of camServerInfo.cams) {
+      const nextTally: TallyState = programCamIds.has(cam.id)
+        ? 'program'
+        : previewCamIds.has(cam.id)
+          ? 'preview'
+          : 'off';
+      if (cam.tally !== nextTally) {
+        api.setCamTally(cam.id, nextTally).catch(() => undefined);
+      }
+    }
+  }, [api, camServerInfo.running, camServerInfo.cams, scenes, previewSceneId, programSceneId]);
 
   const handleSearchBible = useCallback(
     async (query: string, bibleIdOverride?: number) => {
@@ -251,7 +385,7 @@ export const App: React.FC = () => {
   const handleSearchHymns = useCallback(
     async (query: string) => {
       if (!api) return;
-      const results = await api.searchHymns(query, 50);
+      const results = await api.searchHymns(query, 500);
       setHymns(results);
     },
     [api]
@@ -294,7 +428,26 @@ export const App: React.FC = () => {
 
   const handleSaveLowerThird = useCallback(
     async (input: LowerThirdInput, id?: number) => {
-      if (!api) return;
+      if (!api) {
+        if (id !== undefined) {
+          setLowerThirds((prev) =>
+            prev.map((item) => (item.id === id ? { ...item, ...input } : item))
+          );
+        } else {
+          setLowerThirds((prev) => [
+            {
+              id: Date.now(),
+              title: input.title,
+              subtitle: input.subtitle ?? '',
+              theme: input.theme ?? 'royal',
+              config_json: input.config_json ?? '{}',
+              is_favorite: input.is_favorite ?? 0,
+            },
+            ...prev,
+          ]);
+        }
+        return;
+      }
       if (id !== undefined) {
         const updated = await api.updateLowerThird(id, input);
         setLowerThirds((prev) => prev.map((item) => (item.id === id ? updated : item)));
@@ -308,7 +461,11 @@ export const App: React.FC = () => {
 
   const handleDeleteLowerThird = useCallback(
     async (id: number) => {
-      if (!api) return;
+      if (!api) {
+        setLowerThirds((prev) => prev.filter((item) => item.id !== id));
+        if (activeLowerThirdId === id) setActiveLowerThirdId(null);
+        return;
+      }
       await api.deleteLowerThird(id);
       setLowerThirds((prev) => prev.filter((item) => item.id !== id));
       if (activeLowerThirdId === id) {
@@ -322,9 +479,79 @@ export const App: React.FC = () => {
     async (items: HymnImportItem[]) => {
       if (!api) return 0;
       const count = await api.importHymns(items);
-      const updated = await api.searchHymns('', 50);
+      const updated = await api.searchHymns('', 500);
       setHymns(updated);
       return count;
+    },
+    [api]
+  );
+
+  const handleSaveScene = useCallback(
+    async (input: SceneInput, id?: number) => {
+      if (!api) {
+        if (id !== undefined) {
+          setScenes((prev) =>
+            prev
+              .map((s) => (s.id === id ? { ...s, ...input } : s))
+              .sort((a, b) => a.sort_order - b.sort_order)
+          );
+        } else {
+          const created: Scene = {
+            id: Date.now(),
+            name: input.name,
+            sort_order: input.sort_order ?? 1,
+            transition_type: input.transition_type ?? 'fade',
+            transition_ms: input.transition_ms ?? 350,
+            sources_json: input.sources_json ?? '[]',
+          };
+          setScenes((prev) =>
+            [...prev, created].sort((a, b) => a.sort_order - b.sort_order)
+          );
+          setPreviewSceneId((prev) => prev ?? created.id);
+          setProgramSceneId((prev) => prev ?? created.id);
+        }
+        return;
+      }
+      if (id !== undefined) {
+        const updated = await api.updateScene(id, input);
+        setScenes((prev) =>
+          prev
+            .map((s) => (s.id === id ? updated : s))
+            .sort((a, b) => a.sort_order - b.sort_order)
+        );
+      } else {
+        const created = await api.createScene(input);
+        setScenes((prev) =>
+          [...prev, created].sort((a, b) => a.sort_order - b.sort_order)
+        );
+      }
+    },
+    [api]
+  );
+
+  const handleDeleteScene = useCallback(
+    async (id: number) => {
+      if (!api) {
+        setScenes((prev) => prev.filter((s) => s.id !== id));
+        return;
+      }
+      await api.deleteScene(id);
+      setScenes((prev) => prev.filter((s) => s.id !== id));
+      if (previewSceneId === id) setPreviewSceneId(null);
+      if (programSceneId === id) setProgramSceneId(null);
+    },
+    [api, previewSceneId, programSceneId]
+  );
+
+  const handleUpdateSceneSources = useCallback(
+    async (sceneId: number, sources: SceneSource[]) => {
+      const sources_json = JSON.stringify(sources);
+      setScenes((prev) =>
+        prev.map((s) => (s.id === sceneId ? { ...s, sources_json } : s))
+      );
+      if (api) {
+        await api.updateScene(sceneId, { sources_json });
+      }
     },
     [api]
   );
@@ -336,21 +563,67 @@ export const App: React.FC = () => {
     }
 
     if (streamState.isStreaming) {
-      mediaRecorderRef.current?.stop();
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
       mediaRecorderRef.current = null;
+      streamAudioCtxRef.current?.close().catch(() => undefined);
+      streamAudioCtxRef.current = null;
       await api.stopStream();
       return;
     }
 
-    const next = await api.startStream({ bitrateKbps: 4500, fps: 60, encoder: 'auto' });
-    setStreamState(next);
-    setIsStreaming(next.isStreaming);
+    const bitrateKbps = Number(settingsMap.video_bitrate_kbps || 3000);
+    const fps = Math.min(60, Math.max(15, Number(settingsMap.video_fps || 30)));
+    const encoder = (settingsMap.hardware_encoder || 'auto') as HardwareEncoder | 'auto';
+    const resolution = settingsMap.video_resolution || '1280x720';
+    const audioBitrateKbps = Number(settingsMap.audio_bitrate_kbps || 160);
+    const rateControl = (settingsMap.encoder_rate_control || 'cbr') as 'cbr' | 'vbr';
+    const encoderPreset = (settingsMap.encoder_preset || 'ultrafast') as
+      | 'ultrafast'
+      | 'balanced'
+      | 'quality';
+    const keyintSec = Number(settingsMap.encoder_keyint_sec || 2);
+    const profile = (settingsMap.encoder_profile || 'high') as 'high' | 'main' | 'baseline';
+    const autoReconnect = settingsMap.stream_auto_reconnect !== 'false';
 
-    if (next.isStreaming && programCanvasRef.current) {
-      const stream = programCanvasRef.current.captureStream(60);
-      const recorder = new MediaRecorder(stream, {
-        mimeType: 'video/webm;codecs=vp8',
-        videoBitsPerSecond: 4_500_000,
+    const startMediaRecorder = async () => {
+      if (!programCanvasRef.current || !api) return;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+      await streamAudioCtxRef.current?.close().catch(() => undefined);
+
+      const videoStream = programCanvasRef.current.captureStream(fps);
+      const audioCtx = new AudioContext({ sampleRate: 48000 });
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+      const dest = audioCtx.createMediaStreamDestination();
+      const osc = audioCtx.createOscillator();
+      const silentGain = audioCtx.createGain();
+      silentGain.gain.value = 0;
+      osc.connect(silentGain);
+      silentGain.connect(dest);
+      osc.start();
+      streamAudioCtxRef.current = audioCtx;
+
+      const combinedStream = new MediaStream([
+        ...videoStream.getVideoTracks(),
+        ...dest.stream.getAudioTracks(),
+      ]);
+
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+        ? 'video/webm;codecs=vp8,opus'
+        : MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
+          ? 'video/webm;codecs=vp8'
+          : MediaRecorder.isTypeSupported('video/webm;codecs=h264,opus')
+            ? 'video/webm;codecs=h264,opus'
+            : 'video/webm';
+
+      const recorder = new MediaRecorder(combinedStream, {
+        mimeType,
+        videoBitsPerSecond: bitrateKbps * 1000,
       });
       recorder.ondataavailable = async (e) => {
         if (e.data.size > 0) {
@@ -358,16 +631,40 @@ export const App: React.FC = () => {
           api.sendStreamChunk(buf);
         }
       };
-      recorder.start(250);
+      recorder.start(33);
       mediaRecorderRef.current = recorder;
+    };
+
+    startMediaRecorderRef.current = startMediaRecorder;
+
+    const next = await api.startStream({
+      bitrateKbps,
+      fps,
+      encoder,
+      resolution,
+      audioBitrateKbps,
+      rateControl,
+      encoderPreset,
+      keyintSec,
+      profile,
+      autoReconnect,
+    });
+    lastReconnectSeqRef.current = next.reconnectSeq ?? 0;
+    setStreamState(next);
+    setIsStreaming(next.isStreaming);
+
+    if (next.isStreaming && programCanvasRef.current) {
+      await startMediaRecorder();
     }
-  }, [api, streamState.isStreaming]);
+  }, [api, streamState.isStreaming, settingsMap]);
+
+  const handleProgramCanvasReady = useCallback((canvas: HTMLCanvasElement | null) => {
+    programCanvasRef.current = canvas;
+  }, []);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-midnight text-text-pure">
       <TopBar
-        mode={mode}
-        onModeChange={handleModeChange}
         isStreaming={isStreaming}
         onToggleStream={handleToggleStream}
         displays={displays}
@@ -378,10 +675,11 @@ export const App: React.FC = () => {
         mobileCamCount={camServerInfo.cams.length}
         onOpenMobileCams={() => setCamModalOpen(true)}
         onOpenStreamTargets={() => setTargetsModalOpen(true)}
+        onOpenSettings={() => setSettingsModalOpen(true)}
       />
 
       {streamState.lastError && (
-        <div className="flex items-center justify-between bg-amber-500/15 px-5 py-1.5 text-xs text-amber-300 border-b border-amber-500/30">
+        <div className="flex items-center justify-between border-b border-amber-500/30 bg-amber-500/15 px-5 py-1.5 text-xs text-amber-300">
           <span>Multistream: {streamState.lastError}</span>
           <button
             type="button"
@@ -393,70 +691,73 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      <main className="flex-1 overflow-y-auto">
-        {mode === 'simplified' ? (
-          <SimplifiedMode
-            scenes={scenes}
-            activeSceneId={programSceneId}
-            onSelectScene={(scene) => {
-              setPreviewSceneId(scene.id);
-              setProgramSceneId(scene.id);
-            }}
-            bibles={bibles}
-            selectedBibleId={selectedBibleId}
-            onSelectBibleId={handleSelectBibleId}
-            verses={verses}
-            hymns={hymns}
-            lowerThirds={lowerThirds}
-            activeLowerThirdId={activeLowerThirdId}
-            onToggleLowerThird={handleToggleLowerThird}
-            onOpenCreateLowerThird={() => {
-              setEditingLt(null);
-              setLtModalOpen(true);
-            }}
-            onOpenEditLowerThird={(lt) => {
-              setEditingLt(lt);
-              setLtModalOpen(true);
-            }}
-            displays={displays}
-            targetDisplayId={targetDisplayId}
-            onSelectTargetDisplay={setTargetDisplayId}
-            isProjectorOpen={projectorState.isOpen}
-            onToggleProjector={handleToggleProjector}
-            projectorPayload={projectorState.payload}
-            onProjectPayload={handleProjectPayload}
-            onSearchBible={(q) => handleSearchBible(q)}
-            onSearchHymns={handleSearchHymns}
-            onImportHymns={handleImportHymns}
-          />
-        ) : (
-          <TechnicalMode
-            scenes={scenes}
-            previewSceneId={previewSceneId}
-            programSceneId={programSceneId}
-            onSelectPreview={(scene) => setPreviewSceneId(scene.id)}
-            onTransitionToProgram={(transitionMode) => {
-              if (previewSceneId !== null) {
-                setLastTransitionMode(transitionMode);
-                setProgramSceneId(previewSceneId);
-              }
-            }}
-            lastTransitionMode={lastTransitionMode}
-            activeLowerThird={projectorState.payload.lowerThird ?? null}
-            streamTargets={streamTargets}
-            displays={displays}
-            telemetry={telemetry}
-            streamState={streamState}
-            onProgramCanvasReady={(canvas) => {
-              programCanvasRef.current = canvas;
-            }}
-            browserState={browserState}
-            onOpenBrowser={(url) => api?.openBrowser(url)}
-            onCloseBrowser={() => api?.closeBrowser()}
-            mobileCamCount={camServerInfo.cams.length}
-            onOpenMobileCams={() => setCamModalOpen(true)}
-          />
-        )}
+      <main className="min-h-0 flex-1 overflow-hidden">
+        <TechnicalMode
+          scenes={scenes}
+          previewSceneId={previewSceneId}
+          programSceneId={programSceneId}
+          onSelectPreview={(scene) => setPreviewSceneId(scene.id)}
+          onSelectProgramDirect={(scene) => {
+            setPreviewSceneId(scene.id);
+            setProgramSceneId(scene.id);
+          }}
+          onOpenCreateScene={() => {
+            setEditingScene(null);
+            setSceneModalOpen(true);
+          }}
+          onOpenEditScene={(scene) => {
+            setEditingScene(scene);
+            setSceneModalOpen(true);
+          }}
+          onUpdateSceneSources={handleUpdateSceneSources}
+          onTransitionToProgram={(transitionMode, durationMs) => {
+            if (previewSceneId !== null) {
+              setLastTransitionMode(transitionMode);
+              setLastTransitionMs(durationMs);
+              setProgramSceneId(previewSceneId);
+            }
+          }}
+          lastTransitionMode={lastTransitionMode}
+          lastTransitionMs={lastTransitionMs}
+          bibles={bibles}
+          selectedBibleId={selectedBibleId}
+          onSelectBibleId={handleSelectBibleId}
+          verses={verses}
+          hymns={hymns}
+          onSearchBible={(q) => handleSearchBible(q)}
+          onSearchHymns={handleSearchHymns}
+          onImportHymns={handleImportHymns}
+          lowerThirds={lowerThirds}
+          activeLowerThirdId={activeLowerThirdId}
+          onToggleLowerThird={handleToggleLowerThird}
+          onOpenCreateLowerThird={() => {
+            setEditingLt(null);
+            setLtModalOpen(true);
+          }}
+          onOpenEditLowerThird={(lt) => {
+            setEditingLt(lt);
+            setLtModalOpen(true);
+          }}
+          projectorPayload={projectorState.payload}
+          onProjectPayload={handleProjectPayload}
+          isProjectorOpen={projectorState.isOpen}
+          onToggleProjector={handleToggleProjector}
+          targetDisplayId={targetDisplayId}
+          onSelectTargetDisplay={setTargetDisplayId}
+          streamTargets={streamTargets}
+          displays={displays}
+          telemetry={telemetry}
+          streamState={streamState}
+          isStreaming={isStreaming}
+          onToggleStream={handleToggleStream}
+          onProgramCanvasReady={handleProgramCanvasReady}
+          browserState={browserState}
+          onOpenBrowser={(url) => api?.openBrowser(url)}
+          onCloseBrowser={() => api?.closeBrowser()}
+          mobileCamCount={camServerInfo.cams.length}
+          mobileCams={camServerInfo.cams}
+          onOpenMobileCams={() => setCamModalOpen(true)}
+        />
       </main>
 
       <LowerThirdEditorModal
@@ -467,10 +768,21 @@ export const App: React.FC = () => {
         onDelete={handleDeleteLowerThird}
       />
 
+      <SceneEditorModal
+        isOpen={sceneModalOpen}
+        editingScene={editingScene}
+        mobileCams={camServerInfo.cams}
+        onClose={() => setSceneModalOpen(false)}
+        onSave={handleSaveScene}
+        onDelete={handleDeleteScene}
+      />
+
       <MobileCamModal
         isOpen={camModalOpen}
         onClose={() => setCamModalOpen(false)}
         serverInfo={camServerInfo}
+        scenes={scenes}
+        defaultSceneId={previewSceneId ?? programSceneId ?? scenes[0]?.id ?? null}
         onStartServer={async () => {
           if (!api) return;
           const info = await api.startCamServer();
@@ -486,6 +798,37 @@ export const App: React.FC = () => {
           const cams = await api.setCamTally(camId, tally);
           setCamServerInfo((prev) => ({ ...prev, cams }));
         }}
+        onAddToScene={async (sceneId, cam) => {
+          const targetScene = scenes.find((s) => s.id === sceneId);
+          let currentSources: SceneSource[] = [];
+          if (targetScene?.sources_json) {
+            try {
+              const parsed = JSON.parse(targetScene.sources_json);
+              if (Array.isArray(parsed)) currentSources = parsed;
+            } catch {
+              currentSources = [];
+            }
+          }
+          const exists = currentSources.some(
+            (src) =>
+              src.type === 'mobile-cam' &&
+              (src.captureSourceId === cam.id || src.deviceId === cam.id)
+          );
+          if (exists) return;
+          const nextSource: SceneSource = {
+            id: `src-mobile-${Date.now()}`,
+            type: 'mobile-cam',
+            label: cam.name,
+            captureSourceId: cam.id,
+            deviceId: cam.id,
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+            visible: true,
+          };
+          await handleUpdateSceneSources(sceneId, [...currentSources, nextSource]);
+        }}
       />
 
       <StreamTargetsModal
@@ -498,6 +841,11 @@ export const App: React.FC = () => {
           const created = await api.createStreamTarget(input);
           setStreamTargets((prev) => [...prev, created]);
         }}
+        onUpdate={async (id, input) => {
+          if (!api) return;
+          const updated = await api.updateStreamTarget(id, input);
+          setStreamTargets((prev) => prev.map((t) => (t.id === id ? updated : t)));
+        }}
         onToggleEnabled={async (target) => {
           if (!api) return;
           const updated = await api.updateStreamTarget(target.id, {
@@ -509,6 +857,30 @@ export const App: React.FC = () => {
           if (!api) return;
           await api.deleteStreamTarget(id);
           setStreamTargets((prev) => prev.filter((t) => t.id !== id));
+        }}
+      />
+
+      <SettingsModal
+        isOpen={settingsModalOpen}
+        onClose={() => setSettingsModalOpen(false)}
+        settings={settingsMap}
+        encoderInfo={encoderInfo}
+        onSaveSettings={async (next) => {
+          const networkChanged =
+            next.network_interface_ip !== settingsMap.network_interface_ip ||
+            next.cam_server_port !== settingsMap.cam_server_port;
+          setSettingsMap((prev) => ({ ...prev, ...next }));
+          if (next.church_name) setChurchName(next.church_name);
+          if (api) {
+            await Promise.all(
+              Object.entries(next).map(([k, v]) => api.setSetting(k, v))
+            );
+            if (networkChanged && camServerInfo.running) {
+              await api.stopCamServer();
+              const restarted = await api.startCamServer();
+              setCamServerInfo(restarted);
+            }
+          }
         }}
       />
     </div>

@@ -10,12 +10,32 @@ export const DEFAULT_COMPOSITOR_CONFIG: CompositorConfig = {
   fps: 60,
 };
 
-export type TransitionMode = 'cut' | 'fade' | 'stinger';
+export type TransitionMode =
+  | 'cut'
+  | 'fade'
+  | 'slide-left'
+  | 'slide-right'
+  | 'wipe-left'
+  | 'zoom'
+  | 'stinger';
 
 export interface CompositorOverlay {
   title: string;
   subtitle?: string | null;
   theme?: 'sacred-gold' | 'electric-blue' | 'radiant-cyan' | string;
+}
+
+export interface CompositorLayer {
+  id: string;
+  type: 'camera' | 'webview' | 'image' | 'overlay' | 'screen' | 'projector' | 'mobile-cam';
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  visible: boolean;
+  videoElement?: HTMLVideoElement | null;
+  imageElement?: HTMLImageElement | null;
 }
 
 export interface CompositorSceneInput {
@@ -24,6 +44,7 @@ export interface CompositorSceneInput {
   accentColor?: string;
   sourceLabel?: string;
   videoElement?: HTMLVideoElement | null;
+  layers?: CompositorLayer[];
   overlay?: CompositorOverlay | null;
   lyricLines?: string[];
   reference?: string;
@@ -101,8 +122,6 @@ export class SceneCompositor {
     const { width, height } = this.canvas;
     const ctx = this.ctx;
 
-    ctx.clearRect(0, 0, width, height);
-
     if (!this.currentScene) {
       this.drawIdleBackground(ctx, width, height);
       return;
@@ -117,6 +136,7 @@ export class SceneCompositor {
     }
 
     if (this.previousScene && progress < 1) {
+      const eased = 1 - Math.pow(1 - progress, 3);
       if (this.transitionMode === 'fade') {
         ctx.save();
         ctx.globalAlpha = 1 - progress;
@@ -125,6 +145,43 @@ export class SceneCompositor {
 
         ctx.save();
         ctx.globalAlpha = progress;
+        this.drawScene(ctx, this.currentScene, width, height, now);
+        ctx.restore();
+      } else if (this.transitionMode === 'slide-left') {
+        ctx.save();
+        ctx.translate(-width * eased, 0);
+        this.drawScene(ctx, this.previousScene, width, height, now);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(width * (1 - eased), 0);
+        this.drawScene(ctx, this.currentScene, width, height, now);
+        ctx.restore();
+      } else if (this.transitionMode === 'slide-right') {
+        ctx.save();
+        ctx.translate(width * eased, 0);
+        this.drawScene(ctx, this.previousScene, width, height, now);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(-width * (1 - eased), 0);
+        this.drawScene(ctx, this.currentScene, width, height, now);
+        ctx.restore();
+      } else if (this.transitionMode === 'wipe-left') {
+        this.drawScene(ctx, this.previousScene, width, height, now);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, width * eased, height);
+        ctx.clip();
+        this.drawScene(ctx, this.currentScene, width, height, now);
+        ctx.restore();
+      } else if (this.transitionMode === 'zoom') {
+        this.drawScene(ctx, this.previousScene, width, height, now);
+        ctx.save();
+        ctx.globalAlpha = eased;
+        const scale = 0.72 + 0.28 * eased;
+        ctx.translate((width * (1 - scale)) / 2, (height * (1 - scale)) / 2);
+        ctx.scale(scale, scale);
         this.drawScene(ctx, this.currentScene, width, height, now);
         ctx.restore();
       } else if (this.transitionMode === 'stinger') {
@@ -154,7 +211,68 @@ export class SceneCompositor {
     height: number,
     now: number
   ): void {
-    if (scene.videoElement && scene.videoElement.readyState >= 2) {
+    const visibleLayers = (scene.layers ?? []).filter((l) => l.visible);
+
+    if (visibleLayers.length > 0) {
+      this.drawIdleBackground(ctx, width, height);
+      const scaleX = width / 1920;
+      const scaleY = height / 1080;
+
+      for (const layer of visibleLayers) {
+        const lx = layer.x * scaleX;
+        const ly = layer.y * scaleY;
+        const lw = layer.width * scaleX;
+        const lh = layer.height * scaleY;
+
+        if (layer.videoElement && layer.videoElement.readyState >= 2) {
+          ctx.drawImage(layer.videoElement, lx, ly, lw, lh);
+        } else if (layer.imageElement && layer.imageElement.complete && layer.imageElement.naturalWidth > 0) {
+          ctx.drawImage(layer.imageElement, lx, ly, lw, lh);
+        } else if (layer.type === 'projector') {
+          ctx.fillStyle = 'rgba(11, 19, 43, 0.85)';
+          ctx.fillRect(lx, ly, lw, lh);
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.7)';
+          ctx.lineWidth = Math.max(1, width * 0.002);
+          ctx.strokeRect(lx, ly, lw, lh);
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (scene.lyricLines && scene.lyricLines.length > 0) {
+            this.drawFittedTextBlock(ctx, {
+              rawLines: scene.lyricLines,
+              reference: scene.reference,
+              boxX: lx + lw * 0.06,
+              boxY: ly + lh * 0.1,
+              boxW: lw * 0.88,
+              boxH: lh * 0.82,
+              maxFontSize: Math.max(12, Math.round(lh * 0.13)),
+              minFontSize: 9,
+            });
+          } else {
+            ctx.fillStyle = '#D4AF37';
+            ctx.font = `700 ${Math.max(11, Math.round(lh * 0.13))}px Montserrat, sans-serif`;
+            ctx.fillText('PROYECTOR (Biblia / Himnario)', lx + lw / 2, ly + lh / 2);
+          }
+        } else {
+          ctx.fillStyle =
+            layer.type === 'overlay'
+              ? 'rgba(212, 175, 55, 0.16)'
+              : layer.type === 'webview'
+                ? 'rgba(0, 163, 255, 0.18)'
+                : 'rgba(15, 23, 42, 0.85)';
+          ctx.fillRect(lx, ly, lw, lh);
+          ctx.strokeStyle = 'rgba(0, 229, 255, 0.45)';
+          ctx.lineWidth = Math.max(1, width * 0.002);
+          ctx.strokeRect(lx, ly, lw, lh);
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = `600 ${Math.max(11, Math.round(height * 0.032))}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`[${layer.type.toUpperCase()}] ${layer.label}`, lx + lw / 2, ly + lh / 2);
+        }
+      }
+    } else if (scene.videoElement && scene.videoElement.readyState >= 2) {
       ctx.drawImage(scene.videoElement, 0, 0, width, height);
     } else {
       const grad = ctx.createLinearGradient(0, 0, width, height);
@@ -164,7 +282,6 @@ export class SceneCompositor {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
 
-      // Subtle animated studio grid / ambient aura
       const pulse = 0.08 + Math.sin(now / 900) * 0.03;
       const radial = ctx.createRadialGradient(
         width * 0.5,
@@ -179,7 +296,6 @@ export class SceneCompositor {
       ctx.fillStyle = radial;
       ctx.fillRect(0, 0, width, height);
 
-      // Scene title badge in center
       ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
       ctx.font = `700 ${Math.round(height * 0.075)}px Montserrat, sans-serif`;
       ctx.textAlign = 'center';
@@ -195,21 +311,25 @@ export class SceneCompositor {
       );
     }
 
-    // Optional lyrics / Bible lines
-    if (scene.lyricLines && scene.lyricLines.length > 0) {
-      ctx.fillStyle = 'rgba(11, 19, 43, 0.72)';
-      ctx.fillRect(width * 0.08, height * 0.62, width * 0.84, height * 0.22);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = `600 ${Math.round(height * 0.04)}px Montserrat, sans-serif`;
-      ctx.textAlign = 'center';
-      scene.lyricLines.slice(0, 2).forEach((line, idx) => {
-        ctx.fillText(line, width / 2, height * (0.7 + idx * 0.065));
+    // Optional lyrics / Bible lines (only draw global bar if no dedicated projector layer already drew them)
+    const hasProjectorLayer = visibleLayers.some((l) => l.type === 'projector');
+    if (!hasProjectorLayer && scene.lyricLines && scene.lyricLines.length > 0) {
+      const boxX = width * 0.06;
+      const boxY = height * 0.56;
+      const boxW = width * 0.88;
+      const boxH = height * 0.34;
+      ctx.fillStyle = 'rgba(11, 19, 43, 0.82)';
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+      this.drawFittedTextBlock(ctx, {
+        rawLines: scene.lyricLines,
+        reference: scene.reference,
+        boxX: boxX + boxW * 0.04,
+        boxY: boxY + boxH * 0.08,
+        boxW: boxW * 0.92,
+        boxH: boxH * 0.84,
+        maxFontSize: Math.max(14, Math.round(height * 0.048)),
+        minFontSize: 10,
       });
-      if (scene.reference) {
-        ctx.fillStyle = '#D4AF37';
-        ctx.font = `700 ${Math.round(height * 0.028)}px Inter, sans-serif`;
-        ctx.fillText(scene.reference, width / 2, height * 0.81);
-      }
     }
 
     // Lower Third overlay
@@ -240,6 +360,74 @@ export class SceneCompositor {
         ctx.font = `500 ${Math.round(height * 0.026)}px Inter, sans-serif`;
         ctx.fillText(scene.overlay.subtitle, boxX + width * 0.025, boxY + boxH * 0.72);
       }
+    }
+  }
+
+  private drawFittedTextBlock(
+    ctx: CanvasRenderingContext2D,
+    opts: {
+      rawLines: string[];
+      reference?: string;
+      boxX: number;
+      boxY: number;
+      boxW: number;
+      boxH: number;
+      maxFontSize: number;
+      minFontSize: number;
+    }
+  ): void {
+    const { rawLines, reference, boxX, boxY, boxW, boxH, maxFontSize, minFontSize } = opts;
+    const refReserve = reference ? Math.max(16, Math.round(boxH * 0.18)) : 0;
+    const availH = Math.max(20, boxH - refReserve);
+
+    const wrapLines = (fontSize: number): string[] => {
+      ctx.font = `600 ${fontSize}px Montserrat, sans-serif`;
+      const wrapped: string[] = [];
+      for (const raw of rawLines) {
+        const words = raw.trim().split(/\s+/);
+        let current = '';
+        for (const word of words) {
+          const test = current ? `${current} ${word}` : word;
+          if (ctx.measureText(test).width <= boxW) {
+            current = test;
+          } else {
+            if (current) wrapped.push(current);
+            current = word;
+          }
+        }
+        if (current) wrapped.push(current);
+      }
+      return wrapped;
+    };
+
+    let fontSize = maxFontSize;
+    let lines = wrapLines(fontSize);
+    while (fontSize > minFontSize && lines.length * (fontSize * 1.28) > availH) {
+      fontSize -= 2;
+      lines = wrapLines(fontSize);
+    }
+
+    const lineHeight = fontSize * 1.25;
+    const totalTextH = lines.length * lineHeight;
+    const startY = boxY + Math.max(0, (availH - totalTextH) / 2) + lineHeight * 0.5;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `600 ${fontSize}px Montserrat, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    lines.forEach((line, idx) => {
+      const y = startY + idx * lineHeight;
+      if (y <= boxY + availH) {
+        ctx.fillText(line, boxX + boxW / 2, y);
+      }
+    });
+
+    if (reference) {
+      const refSize = Math.max(9, Math.round(fontSize * 0.72));
+      ctx.fillStyle = '#D4AF37';
+      ctx.font = `700 ${refSize}px Inter, sans-serif`;
+      ctx.fillText(reference, boxX + boxW / 2, boxY + boxH - refReserve * 0.4);
     }
   }
 

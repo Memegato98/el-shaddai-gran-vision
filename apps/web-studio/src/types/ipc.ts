@@ -4,6 +4,8 @@ import type {
   HymnImportItem,
   LowerThird,
   LowerThirdInput,
+  Scene,
+  SceneInput,
   StreamTarget,
   StreamTargetInput,
   StudioSnapshot,
@@ -89,6 +91,45 @@ export interface StreamState {
   uptimeSec: number;
   activeTargetsCount: number;
   lastError: string | null;
+  reconnectSeq?: number;
+}
+
+export interface CaptureSourceInfo {
+  id: string;
+  name: string;
+  kind: 'screen' | 'window';
+  thumbnailDataUrl: string;
+}
+
+export interface NetworkInterfaceInfo {
+  name: string;
+  address: string;
+  isVirtual: boolean;
+}
+
+export type EncoderRateControl = 'cbr' | 'vbr';
+export type EncoderSpeedPreset = 'ultrafast' | 'balanced' | 'quality';
+export type EncoderProfile = 'high' | 'main' | 'baseline';
+
+export interface SystemOptimizationReport {
+  cpuModel: string;
+  cpuCores: number;
+  totalRamGb: number;
+  freeRamGb: number;
+  tierLabel: string;
+  reason: string;
+  availableEncoders: HardwareEncoder[];
+  recommended: {
+    encoder: HardwareEncoder;
+    resolution: string;
+    fps: string;
+    bitrateKbps: string;
+    audioBitrateKbps: string;
+    rateControl: EncoderRateControl;
+    encoderPreset: EncoderSpeedPreset;
+    keyintSec: string;
+    profile: EncoderProfile;
+  };
 }
 
 export interface ElShaddaiAPI {
@@ -121,16 +162,29 @@ export interface ElShaddaiAPI {
   createStreamTarget: (input: StreamTargetInput) => Promise<StreamTarget>;
   updateStreamTarget: (id: number, input: Partial<StreamTargetInput>) => Promise<StreamTarget>;
   deleteStreamTarget: (id: number) => Promise<void>;
+  createScene: (input: SceneInput) => Promise<Scene>;
+  updateScene: (id: number, input: Partial<SceneInput>) => Promise<Scene>;
+  deleteScene: (id: number) => Promise<void>;
   detectEncoders: () => Promise<EncoderInfo>;
   startStream: (options?: {
     bitrateKbps?: number;
     fps?: number;
     encoder?: HardwareEncoder | 'auto';
+    resolution?: string;
+    audioBitrateKbps?: number;
+    rateControl?: EncoderRateControl;
+    encoderPreset?: EncoderSpeedPreset;
+    keyintSec?: number;
+    profile?: EncoderProfile;
+    autoReconnect?: boolean;
   }) => Promise<StreamState>;
   stopStream: () => Promise<StreamState>;
   sendStreamChunk: (chunk: ArrayBuffer) => void;
   getStreamState: () => Promise<StreamState>;
   onStreamStateChanged: (callback: (state: StreamState) => void) => () => void;
+  analyzeSystemOptimal: () => Promise<SystemOptimizationReport>;
+  getCaptureSources: () => Promise<CaptureSourceInfo[]>;
+  getNetworkInterfaces: () => Promise<NetworkInterfaceInfo[]>;
 }
 
 declare global {

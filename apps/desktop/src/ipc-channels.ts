@@ -28,12 +28,18 @@ export const IPC_CHANNELS = {
   DB_CREATE_STREAM_TARGET: 'db:create-stream-target',
   DB_UPDATE_STREAM_TARGET: 'db:update-stream-target',
   DB_DELETE_STREAM_TARGET: 'db:delete-stream-target',
+  DB_CREATE_SCENE: 'db:create-scene',
+  DB_UPDATE_SCENE: 'db:update-scene',
+  DB_DELETE_SCENE: 'db:delete-scene',
   STREAM_DETECT_ENCODERS: 'stream:detect-encoders',
   STREAM_START: 'stream:start',
   STREAM_STOP: 'stream:stop',
   STREAM_SEND_CHUNK: 'stream:send-chunk',
   STREAM_GET_STATE: 'stream:get-state',
   STREAM_STATE_CHANGED: 'stream:state-changed',
+  SYSTEM_ANALYZE_OPTIMAL: 'system:analyze-optimal',
+  CAPTURE_LIST_SOURCES: 'capture:list-sources',
+  NETWORK_LIST_INTERFACES: 'network:list-interfaces',
 } as const;
 
 export interface DisplayInfo {
@@ -116,4 +122,43 @@ export interface StreamState {
   uptimeSec: number;
   activeTargetsCount: number;
   lastError: string | null;
+  reconnectSeq?: number;
+}
+
+export interface CaptureSourceInfo {
+  id: string;
+  name: string;
+  kind: 'screen' | 'window';
+  thumbnailDataUrl: string;
+}
+
+export interface NetworkInterfaceInfo {
+  name: string;
+  address: string;
+  isVirtual: boolean;
+}
+
+export type EncoderRateControl = 'cbr' | 'vbr';
+export type EncoderSpeedPreset = 'ultrafast' | 'balanced' | 'quality';
+export type EncoderProfile = 'high' | 'main' | 'baseline';
+
+export interface SystemOptimizationReport {
+  cpuModel: string;
+  cpuCores: number;
+  totalRamGb: number;
+  freeRamGb: number;
+  tierLabel: string;
+  reason: string;
+  availableEncoders: HardwareEncoder[];
+  recommended: {
+    encoder: HardwareEncoder;
+    resolution: string;
+    fps: string;
+    bitrateKbps: string;
+    audioBitrateKbps: string;
+    rateControl: EncoderRateControl;
+    encoderPreset: EncoderSpeedPreset;
+    keyintSec: string;
+    profile: EncoderProfile;
+  };
 }

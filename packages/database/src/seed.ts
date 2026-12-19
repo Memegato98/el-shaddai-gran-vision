@@ -2,6 +2,7 @@ import path from 'node:path';
 import type Database from 'better-sqlite3';
 import type { HymnSlide, SceneSource } from './types';
 import {
+  importHimnarioInspiradoFromFile,
   importHymnsFromDirectory,
   importNviFromFile,
   importRvr1960FromFile,
@@ -485,5 +486,11 @@ export function seedDatabase(db: Database.Database): void {
   const dataDir = path.resolve(__dirname, '..', 'data');
   importRvr1960FromFile(db, path.join(dataDir, 'rvr1960.json'));
   importNviFromFile(db, path.join(dataDir, 'nvi.json'));
-  importHymnsFromDirectory(db, path.join(dataDir, 'himnario-raw'));
+  const inspiradoCount = importHimnarioInspiradoFromFile(
+    db,
+    path.join(dataDir, 'himnario-inspirado.json')
+  );
+  if (inspiradoCount === 0) {
+    importHymnsFromDirectory(db, path.join(dataDir, 'himnario-raw'));
+  }
 }

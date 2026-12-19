@@ -1,8 +1,17 @@
+import os from 'node:os';
 import { execFile, spawn, type ChildProcessByStdio } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import { safeStorage } from 'electron';
 import type { StreamTarget } from '@el-shaddai/database';
-import type { EncoderInfo, HardwareEncoder, StreamState } from './ipc-channels';
+import type {
+  EncoderInfo,
+  EncoderProfile,
+  EncoderRateControl,
+  EncoderSpeedPreset,
+  HardwareEncoder,
+  StreamState,
+  SystemOptimizationReport,
+} from './ipc-channels';
 
 export function encryptStreamKey(rawKey: string): string {
   if (!rawKey || rawKey.startsWith('enc:')) return rawKey;
@@ -26,9 +35,34 @@ export function decryptStreamKey(storedKey: string): string {
   return storedKey;
 }
 
+function testEncoderWorks(encoder: HardwareEncoder): Promise<boolean> {
+  if (encoder === 'libx264') return Promise.resolve(true);
+  return new Promise((resolve) => {
+    execFile(
+      'ffmpeg',
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=black:s=256x256:d=0.1',
+        '-c:v',
+        encoder,
+        '-f',
+        'null',
+        '-',
+      ],
+      { timeout: 3000 },
+      (err) => resolve(!err)
+    );
+  });
+}
+
 export function detectHardwareEncoders(): Promise<EncoderInfo> {
   return new Promise((resolve) => {
-    execFile('ffmpeg', ['-hide_banner', '-encoders'], { timeout: 4000 }, (err, stdout) => {
+    execFile('ffmpeg', ['-hide_banner', '-encoders'], { timeout: 4000 }, async (err, stdout) => {
       if (err) {
         resolve({
           ffmpegAvailable: false,
@@ -39,21 +73,146 @@ export function detectHardwareEncoders(): Promise<EncoderInfo> {
       }
 
       const candidates: HardwareEncoder[] = ['h264_nvenc', 'h264_qsv', 'h264_vaapi', 'libx264'];
-      const available = candidates.filter((enc) => stdout.includes(enc));
+      const listed = candidates.filter((enc) => stdout.includes(enc));
+      const available: HardwareEncoder[] = [];
+      for (const enc of listed) {
+        if (await testEncoderWorks(enc)) {
+          available.push(enc);
+        }
+      }
+      if (!available.includes('libx264')) available.push('libx264');
       const recommended = available[0] ?? 'libx264';
 
       resolve({
         ffmpegAvailable: true,
         recommended,
-        available: available.length > 0 ? available : ['libx264'],
+        available,
       });
     });
   });
 }
 
+export async function analyzeSystemForStream(): Promise<SystemOptimizationReport> {
+  const cpus = os.cpus();
+  const cpuModel = cpus[0]?.model?.trim() || 'Procesador desconocido';
+  const cpuCores = cpus.length;
+  const totalRamGb = Number((os.totalmem() / 1024 ** 3).toFixed(1));
+  const freeRamGb = Number((os.freemem() / 1024 ** 3).toFixed(1));
+  const encoderInfo = await detectHardwareEncoders();
+  const hasHw = encoderInfo.recommended !== 'libx264';
+
+  if (hasHw && cpuCores >= 8 && totalRamGb >= 12) {
+    return {
+      cpuModel,
+      cpuCores,
+      totalRamGb,
+      freeRamGb,
+      tierLabel: 'Alto Rendimiento (GPU Hardware)',
+      reason: `GPU compatible (${encoderInfo.recommended}), ${cpuCores} hilos y ${totalRamGb} GB RAM permiten 1080p60 estable.`,
+      availableEncoders: encoderInfo.available,
+      recommended: {
+        encoder: encoderInfo.recommended,
+        resolution: '1920x1080',
+        fps: '60',
+        bitrateKbps: '6000',
+        audioBitrateKbps: '160',
+        rateControl: 'cbr',
+        encoderPreset: 'balanced',
+        keyintSec: '2',
+        profile: 'high',
+      },
+    };
+  }
+
+  if (hasHw && totalRamGb >= 8) {
+    return {
+      cpuModel,
+      cpuCores,
+      totalRamGb,
+      freeRamGb,
+      tierLabel: 'Broadcast Optimizado (GPU Hardware)',
+      reason: `GPU compatible (${encoderInfo.recommended}) ideal para 1080p30 sin sobrecargar CPU ni red.`,
+      availableEncoders: encoderInfo.available,
+      recommended: {
+        encoder: encoderInfo.recommended,
+        resolution: '1920x1080',
+        fps: '30',
+        bitrateKbps: '4500',
+        audioBitrateKbps: '160',
+        rateControl: 'cbr',
+        encoderPreset: 'ultrafast',
+        keyintSec: '2',
+        profile: 'high',
+      },
+    };
+  }
+
+  if (cpuCores >= 6 && totalRamGb >= 8) {
+    return {
+      cpuModel,
+      cpuCores,
+      totalRamGb,
+      freeRamGb,
+      tierLabel: 'Estándar HD (CPU Software)',
+      reason: `Sin encoder GPU dedicado; ${cpuCores} hilos permiten 720p30 fluido con x264 ultrafast.`,
+      availableEncoders: encoderInfo.available,
+      recommended: {
+        encoder: 'libx264',
+        resolution: '1280x720',
+        fps: '30',
+        bitrateKbps: '3000',
+        audioBitrateKbps: '128',
+        rateControl: 'cbr',
+        encoderPreset: 'ultrafast',
+        keyintSec: '2',
+        profile: 'main',
+      },
+    };
+  }
+
+  return {
+    cpuModel,
+    cpuCores,
+    totalRamGb,
+    freeRamGb,
+    tierLabel: 'Baja Latencia / Equipo Ligero',
+    reason: `Hardware moderado (${cpuCores} hilos, ${totalRamGb} GB RAM): 480p30 garantiza cero cortes.`,
+    availableEncoders: encoderInfo.available,
+    recommended: {
+      encoder: encoderInfo.recommended,
+      resolution: '854x480',
+      fps: '30',
+      bitrateKbps: '1500',
+      audioBitrateKbps: '96',
+      rateControl: 'cbr',
+      encoderPreset: 'ultrafast',
+      keyintSec: '2',
+      profile: 'main',
+    },
+  };
+}
+
 export class FfmpegStreamManager {
   private proc: ChildProcessByStdio<Writable, null, Readable> | null = null;
   private startTime = 0;
+  private manualStop = false;
+  private reconnectTimer: NodeJS.Timeout | null = null;
+  private retryCount = 0;
+  private reconnectSeq = 0;
+  private waitingForEbmlHeader = false;
+  private lastTargets: StreamTarget[] = [];
+  private lastOptions: {
+    bitrateKbps?: number;
+    fps?: number;
+    encoder?: HardwareEncoder | 'auto';
+    resolution?: string;
+    audioBitrateKbps?: number;
+    rateControl?: EncoderRateControl;
+    encoderPreset?: EncoderSpeedPreset;
+    keyintSec?: number;
+    profile?: EncoderProfile;
+    autoReconnect?: boolean;
+  } | undefined;
   private state: StreamState = {
     isStreaming: false,
     encoderUsed: 'libx264',
@@ -63,6 +222,7 @@ export class FfmpegStreamManager {
     uptimeSec: 0,
     activeTargetsCount: 0,
     lastError: null,
+    reconnectSeq: 0,
   };
   private onStateChanged: (state: StreamState) => void;
 
@@ -82,18 +242,45 @@ export class FfmpegStreamManager {
 
   public async start(
     targets: StreamTarget[],
-    options?: { bitrateKbps?: number; fps?: number; encoder?: HardwareEncoder | 'auto' }
+    options?: {
+      bitrateKbps?: number;
+      fps?: number;
+      encoder?: HardwareEncoder | 'auto';
+      resolution?: string;
+      audioBitrateKbps?: number;
+      rateControl?: EncoderRateControl;
+      encoderPreset?: EncoderSpeedPreset;
+      keyintSec?: number;
+      profile?: EncoderProfile;
+      autoReconnect?: boolean;
+    },
+    isReconnect = false
   ): Promise<StreamState> {
     if (this.proc) {
       return this.getState();
     }
+    if (!isReconnect) {
+      this.manualStop = false;
+      this.retryCount = 0;
+      this.lastTargets = targets;
+      this.lastOptions = options;
+      if (this.reconnectTimer) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+    }
 
-    const enabled = targets.filter((t) => t.is_enabled === 1);
+    const enabled = targets.filter((t) => {
+      if (t.is_enabled !== 1) return false;
+      const key = decryptStreamKey(t.stream_key);
+      return Boolean(key && !key.includes('demo-key-configurar'));
+    });
     if (enabled.length === 0) {
       this.state = {
         ...this.state,
         isStreaming: false,
-        lastError: 'Activa al menos un destino RTMP antes de transmitir.',
+        lastError:
+          'No hay destinos RTMP activos con clave real. Configura tu Stream Key en el botón RTMP.',
       };
       this.onStateChanged(this.state);
       return this.state;
@@ -115,7 +302,15 @@ export class FfmpegStreamManager {
         ? options.encoder
         : encoderInfo.recommended;
     const bitrateKbps = options?.bitrateKbps ?? 4500;
-    const fps = options?.fps ?? 60;
+    const fps = options?.fps ?? 30;
+    const audioBitrateKbps = options?.audioBitrateKbps ?? 160;
+    const rateControl: EncoderRateControl = options?.rateControl ?? 'cbr';
+    const encoderPreset: EncoderSpeedPreset = options?.encoderPreset ?? 'ultrafast';
+    const keyintSec = Math.max(1, Math.min(4, options?.keyintSec ?? 2));
+    const profile: EncoderProfile = options?.profile ?? 'high';
+    const [resW, resH] = (options?.resolution || '1280x720').split('x').map(Number);
+    const scaleArgs =
+      resW && resH ? ['-vf', `scale=${resW}:${resH}:flags=bicubic`] : [];
 
     const rtmpUrls = enabled.map((t) => {
       const base = t.rtmp_url.replace(/\/+$/, '');
@@ -123,14 +318,41 @@ export class FfmpegStreamManager {
       return `${base}/${key}`;
     });
 
+    const nvencPreset =
+      encoderPreset === 'quality' ? 'p5' : encoderPreset === 'balanced' ? 'p3' : 'p1';
+    const x264Preset =
+      encoderPreset === 'quality' ? 'fast' : encoderPreset === 'balanced' ? 'veryfast' : 'ultrafast';
+
     const encoderArgs =
       chosenEncoder === 'h264_nvenc'
-        ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-tune', 'll']
+        ? [
+            '-c:v',
+            'h264_nvenc',
+            '-preset',
+            nvencPreset,
+            '-tune',
+            'll',
+            '-rc',
+            rateControl,
+            '-profile:v',
+            profile,
+            '-bf',
+            '0',
+          ]
         : chosenEncoder === 'h264_qsv'
-          ? ['-c:v', 'h264_qsv', '-preset', 'veryfast']
+          ? ['-c:v', 'h264_qsv', '-preset', x264Preset, '-profile:v', profile]
           : chosenEncoder === 'h264_vaapi'
             ? ['-c:v', 'h264_vaapi']
-            : ['-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency'];
+            : [
+                '-c:v',
+                'libx264',
+                '-preset',
+                x264Preset,
+                '-tune',
+                'zerolatency',
+                '-profile:v',
+                profile,
+              ];
 
     const outputArgs =
       rtmpUrls.length === 1
@@ -146,12 +368,20 @@ export class FfmpegStreamManager {
           ];
 
     const args = [
-      '-re',
+      '-fflags',
+      '+genpts+nobuffer+flush_packets',
+      '-flags',
+      'low_delay',
       '-f',
       'webm',
       '-i',
       'pipe:0',
+      ...scaleArgs,
       ...encoderArgs,
+      '-fps_mode',
+      'cfr',
+      '-r',
+      String(fps),
       '-b:v',
       `${bitrateKbps}k`,
       '-maxrate',
@@ -160,20 +390,55 @@ export class FfmpegStreamManager {
       `${bitrateKbps * 2}k`,
       '-pix_fmt',
       'yuv420p',
+      '-colorspace',
+      'bt709',
+      '-color_primaries',
+      'bt709',
+      '-color_trc',
+      'bt709',
+      '-color_range',
+      'tv',
       '-g',
-      String(fps * 2),
+      String(fps * keyintSec),
+      '-keyint_min',
+      String(fps * keyintSec),
+      '-af',
+      'aresample=async=1:first_pts=0',
       '-c:a',
       'aac',
+      '-ac',
+      '2',
       '-b:a',
-      '160k',
+      `${audioBitrateKbps}k`,
       '-ar',
       '48000',
+      '-avoid_negative_ts',
+      'make_zero',
+      '-max_muxing_queue_size',
+      '1024',
+      '-flush_packets',
+      '1',
       ...outputArgs,
     ];
 
     const proc = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
     this.proc = proc;
+    this.waitingForEbmlHeader = true;
     this.startTime = Date.now();
+    let lastStderrLine = '';
+
+    proc.stdin.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'EPIPE' || err.code === 'EOF') {
+        return;
+      }
+      this.state = {
+        ...this.state,
+        isStreaming: false,
+        lastError: err.message,
+      };
+      this.onStateChanged(this.state);
+    });
+
     this.state = {
       isStreaming: true,
       encoderUsed: chosenEncoder,
@@ -183,11 +448,21 @@ export class FfmpegStreamManager {
       uptimeSec: 0,
       activeTargetsCount: enabled.length,
       lastError: null,
+      reconnectSeq: this.reconnectSeq,
     };
     this.onStateChanged(this.state);
 
     proc.stderr.on('data', (chunk: Buffer) => {
       const text = chunk.toString();
+      console.log('[FFMPEG]', text.trim());
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length > 0) {
+        lastStderrLine = lines[lines.length - 1]!;
+      }
+
       const fpsMatch = text.match(/fps=\s*([\d.]+)/);
       const bitrateMatch = text.match(/bitrate=\s*([\d.]+)kbits\/s/);
       const dropMatch = text.match(/drop=\s*(\d+)/);
@@ -219,12 +494,33 @@ export class FfmpegStreamManager {
     proc.on('close', (code) => {
       this.proc = null;
       const wasStreaming = this.state.isStreaming;
+      const autoReconnect = this.lastOptions?.autoReconnect ?? true;
+
+      if (!this.manualStop && wasStreaming && code !== 0 && code !== null && autoReconnect && this.retryCount < 25) {
+        this.retryCount += 1;
+        this.waitingForEbmlHeader = true;
+        this.state = {
+          ...this.state,
+          isStreaming: true,
+          lastError: `Conexión interrumpida — reconectando en 2s (intento ${this.retryCount}/25)...`,
+        };
+        this.onStateChanged(this.state);
+        this.reconnectTimer = setTimeout(() => {
+          this.reconnectTimer = null;
+          if (!this.manualStop) {
+            this.reconnectSeq += 1;
+            this.start(this.lastTargets, this.lastOptions, true).catch(() => undefined);
+          }
+        }, 2000);
+        return;
+      }
+
       this.state = {
         ...this.state,
         isStreaming: false,
         lastError:
-          wasStreaming && code !== 0 && code !== null
-            ? `FFmpeg finalizó con código ${code}`
+          !this.manualStop && wasStreaming && code !== 0 && code !== null
+            ? `FFmpeg finalizó (código ${code}): ${lastStderrLine || 'verifica tus claves RTMP'}`
             : this.state.lastError,
       };
       this.onStateChanged(this.state);
@@ -234,11 +530,34 @@ export class FfmpegStreamManager {
   }
 
   public writeChunk(chunk: Uint8Array): void {
-    if (!this.proc || !this.proc.stdin.writable) return;
-    this.proc.stdin.write(Buffer.from(chunk));
+    if (!this.proc || this.proc.killed || !this.proc.stdin.writable || this.proc.stdin.destroyed) {
+      return;
+    }
+    if (this.waitingForEbmlHeader) {
+      const isEbmlHeader =
+        chunk.length >= 4 &&
+        chunk[0] === 0x1a &&
+        chunk[1] === 0x45 &&
+        chunk[2] === 0xdf &&
+        chunk[3] === 0xa3;
+      if (!isEbmlHeader) {
+        return;
+      }
+      this.waitingForEbmlHeader = false;
+    }
+    try {
+      this.proc.stdin.write(Buffer.from(chunk));
+    } catch {
+      // Ignore write errors if FFmpeg closed stdin
+    }
   }
 
   public stop(): StreamState {
+    this.manualStop = true;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     if (this.proc) {
       try {
         this.proc.stdin.end();

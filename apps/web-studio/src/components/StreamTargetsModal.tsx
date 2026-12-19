@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Cpu, Plus, Trash2, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Cpu, Edit2, Plus, Save, Trash2, X } from 'lucide-react';
 import type {
   StreamPlatform,
   StreamTarget,
@@ -14,6 +14,7 @@ interface StreamTargetsModalProps {
   targets: StreamTarget[];
   encoderInfo: EncoderInfo | null;
   onCreate: (input: StreamTargetInput) => Promise<void>;
+  onUpdate: (id: number, input: Partial<StreamTargetInput>) => Promise<void>;
   onToggleEnabled: (target: StreamTarget) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
 }
@@ -31,36 +32,78 @@ export const StreamTargetsModal: React.FC<StreamTargetsModalProps> = ({
   targets,
   encoderInfo,
   onCreate,
+  onUpdate,
   onToggleEnabled,
   onDelete,
 }) => {
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [platform, setPlatform] = useState<StreamPlatform>('youtube');
   const [name, setName] = useState('');
   const [rtmpUrl, setRtmpUrl] = useState(PLATFORM_DEFAULTS.youtube);
   const [streamKey, setStreamKey] = useState('');
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
+
+  const resetForm = () => {
+    setEditingId(null);
+    setPlatform('youtube');
+    setName('');
+    setRtmpUrl(PLATFORM_DEFAULTS.youtube);
+    setStreamKey('');
+  };
+
+  const startEditing = (target: StreamTarget) => {
+    setEditingId(target.id);
+    setPlatform(target.platform);
+    setName(target.name);
+    setRtmpUrl(target.rtmp_url);
+    setStreamKey(target.stream_key.startsWith('enc:') ? '' : target.stream_key);
+  };
 
   const handlePlatformChange = (next: StreamPlatform) => {
     setPlatform(next);
-    setRtmpUrl(PLATFORM_DEFAULTS[next]);
+    if (editingId === null) {
+      setRtmpUrl(PLATFORM_DEFAULTS[next]);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !rtmpUrl.trim() || !streamKey.trim()) return;
+    if (!name.trim() || !rtmpUrl.trim()) return;
+    if (editingId === null && !streamKey.trim()) return;
+
     setSaving(true);
     try {
-      await onCreate({
-        platform,
-        name: name.trim(),
-        rtmp_url: rtmpUrl.trim(),
-        stream_key: streamKey.trim(),
-        is_enabled: 1,
-      });
-      setName('');
-      setStreamKey('');
+      if (editingId !== null) {
+        const patch: Partial<StreamTargetInput> = {
+          platform,
+          name: name.trim(),
+          rtmp_url: rtmpUrl.trim(),
+        };
+        if (streamKey.trim()) {
+          patch.stream_key = streamKey.trim();
+        }
+        await onUpdate(editingId, patch);
+      } else {
+        await onCreate({
+          platform,
+          name: name.trim(),
+          rtmp_url: rtmpUrl.trim(),
+          stream_key: streamKey.trim(),
+          is_enabled: 1,
+        });
+      }
+      resetForm();
     } finally {
       setSaving(false);
     }
@@ -114,51 +157,83 @@ export const StreamTargetsModal: React.FC<StreamTargetsModalProps> = ({
 
         {/* Existing Targets */}
         <div className="mb-4 max-h-52 space-y-2 overflow-y-auto pr-1">
-          {targets.map((t) => (
-            <div
-              key={t.id}
-              className="flex items-center justify-between rounded-xl border border-surface-gray/40 bg-slate-900/60 px-3.5 py-2.5 text-xs"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="rounded bg-accent-blue/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-accent-blue">
-                    {t.platform}
-                  </span>
-                  <span className="truncate font-semibold text-text-pure">{t.name}</span>
+          {targets.map((t) => {
+            const isBeingEdited = editingId === t.id;
+            return (
+              <div
+                key={t.id}
+                className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs transition ${
+                  isBeingEdited
+                    ? 'border-accent-gold bg-accent-gold/10'
+                    : 'border-surface-gray/40 bg-slate-900/60'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-accent-blue/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-accent-blue">
+                      {t.platform}
+                    </span>
+                    <span className="truncate font-semibold text-text-pure">{t.name}</span>
+                  </div>
+                  <div className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+                    {t.rtmp_url}
+                  </div>
                 </div>
-                <div className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
-                  {t.rtmp_url}
+                <div className="ml-3 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => startEditing(t)}
+                    className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-accent-gold"
+                    title="Editar destino RTMP"
+                  >
+                    <Edit2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleEnabled(t)}
+                    className={`rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase ${
+                      t.is_enabled
+                        ? 'bg-accent-cyan text-midnight'
+                        : 'bg-surface-gray/40 text-slate-300'
+                    }`}
+                  >
+                    {t.is_enabled ? 'Activo' : 'Inactivo'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editingId === t.id) resetForm();
+                      onDelete(t.id);
+                    }}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-red-500/20 hover:text-red-300"
+                    title="Eliminar destino RTMP"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
-              <div className="ml-3 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onToggleEnabled(t)}
-                  className={`rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase ${
-                    t.is_enabled
-                      ? 'bg-accent-cyan text-midnight'
-                      : 'bg-surface-gray/40 text-slate-300'
-                  }`}
-                >
-                  {t.is_enabled ? 'Activo' : 'Inactivo'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDelete(t.id)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-red-500/20 hover:text-red-300"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        {/* Add New Target */}
+        {/* Add / Edit Target Form */}
         <form
           onSubmit={handleSubmit}
           className="grid grid-cols-12 gap-2.5 rounded-xl border border-surface-gray/40 bg-slate-900/70 p-3.5"
         >
+          {editingId !== null && (
+            <div className="col-span-12 flex items-center justify-between text-xs text-accent-gold">
+              <span className="font-semibold">Editando destino #{editingId}</span>
+              <button
+                type="button"
+                onClick={resetForm}
+                className="text-slate-300 underline hover:text-text-pure"
+              >
+                Cancelar edición
+              </button>
+            </div>
+          )}
+
           <select
             value={platform}
             onChange={(e) => handlePlatformChange(e.target.value as StreamPlatform)}
@@ -179,8 +254,12 @@ export const StreamTargetsModal: React.FC<StreamTargetsModalProps> = ({
           />
           <input
             type="password"
-            required
-            placeholder="Stream Key"
+            required={editingId === null}
+            placeholder={
+              editingId !== null
+                ? 'Nueva Stream Key (opcional)'
+                : 'Stream Key'
+            }
             value={streamKey}
             onChange={(e) => setStreamKey(e.target.value)}
             className="col-span-5 rounded-lg border border-surface-gray/50 bg-midnight px-2.5 py-2 text-xs text-text-pure"
@@ -196,10 +275,23 @@ export const StreamTargetsModal: React.FC<StreamTargetsModalProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="col-span-3 flex items-center justify-center gap-1 rounded-lg bg-accent-blue py-2 font-heading text-xs font-bold text-text-pure hover:bg-accent-blue/90 disabled:opacity-50"
+            className={`col-span-3 flex items-center justify-center gap-1 rounded-lg py-2 font-heading text-xs font-bold disabled:opacity-50 ${
+              editingId !== null
+                ? 'bg-accent-gold text-midnight hover:bg-accent-gold/90'
+                : 'bg-accent-blue text-text-pure hover:bg-accent-blue/90'
+            }`}
           >
-            <Plus className="h-3.5 w-3.5" />
-            Agregar
+            {editingId !== null ? (
+              <>
+                <Save className="h-3.5 w-3.5" />
+                Guardar
+              </>
+            ) : (
+              <>
+                <Plus className="h-3.5 w-3.5" />
+                Agregar
+              </>
+            )}
           </button>
         </form>
       </div>

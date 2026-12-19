@@ -5,6 +5,8 @@ import type {
   HymnImportItem,
   LowerThird,
   LowerThirdInput,
+  Scene,
+  SceneInput,
   StreamTarget,
   StreamTargetInput,
   StudioSnapshot,
@@ -13,13 +15,19 @@ import {
   IPC_CHANNELS,
   type BrowserSessionState,
   type CamServerInfo,
+  type CaptureSourceInfo,
   type DisplayInfo,
   type EncoderInfo,
+  type EncoderProfile,
+  type EncoderRateControl,
+  type EncoderSpeedPreset,
   type HardwareEncoder,
   type MobileCamInfo,
+  type NetworkInterfaceInfo,
   type ProjectorPayload,
   type ProjectorState,
   type StreamState,
+  type SystemOptimizationReport,
   type SystemTelemetry,
   type TallyState,
 } from './ipc-channels';
@@ -54,16 +62,29 @@ export interface ElShaddaiAPI {
   createStreamTarget: (input: StreamTargetInput) => Promise<StreamTarget>;
   updateStreamTarget: (id: number, input: Partial<StreamTargetInput>) => Promise<StreamTarget>;
   deleteStreamTarget: (id: number) => Promise<void>;
+  createScene: (input: SceneInput) => Promise<Scene>;
+  updateScene: (id: number, input: Partial<SceneInput>) => Promise<Scene>;
+  deleteScene: (id: number) => Promise<void>;
   detectEncoders: () => Promise<EncoderInfo>;
   startStream: (options?: {
     bitrateKbps?: number;
     fps?: number;
     encoder?: HardwareEncoder | 'auto';
+    resolution?: string;
+    audioBitrateKbps?: number;
+    rateControl?: EncoderRateControl;
+    encoderPreset?: EncoderSpeedPreset;
+    keyintSec?: number;
+    profile?: EncoderProfile;
+    autoReconnect?: boolean;
   }) => Promise<StreamState>;
   stopStream: () => Promise<StreamState>;
   sendStreamChunk: (chunk: ArrayBuffer) => void;
   getStreamState: () => Promise<StreamState>;
   onStreamStateChanged: (callback: (state: StreamState) => void) => () => void;
+  analyzeSystemOptimal: () => Promise<SystemOptimizationReport>;
+  getCaptureSources: () => Promise<CaptureSourceInfo[]>;
+  getNetworkInterfaces: () => Promise<NetworkInterfaceInfo[]>;
 }
 
 const api: ElShaddaiAPI = {
@@ -141,12 +162,17 @@ const api: ElShaddaiAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DB_UPDATE_STREAM_TARGET, { id, input }),
   deleteStreamTarget: (id) =>
     ipcRenderer.invoke(IPC_CHANNELS.DB_DELETE_STREAM_TARGET, id),
+  createScene: (input) => ipcRenderer.invoke(IPC_CHANNELS.DB_CREATE_SCENE, input),
+  updateScene: (id, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DB_UPDATE_SCENE, { id, input }),
+  deleteScene: (id) => ipcRenderer.invoke(IPC_CHANNELS.DB_DELETE_SCENE, id),
   detectEncoders: () => ipcRenderer.invoke(IPC_CHANNELS.STREAM_DETECT_ENCODERS),
   startStream: (options) => ipcRenderer.invoke(IPC_CHANNELS.STREAM_START, options),
   stopStream: () => ipcRenderer.invoke(IPC_CHANNELS.STREAM_STOP),
   sendStreamChunk: (chunk) =>
     ipcRenderer.send(IPC_CHANNELS.STREAM_SEND_CHUNK, new Uint8Array(chunk)),
   getStreamState: () => ipcRenderer.invoke(IPC_CHANNELS.STREAM_GET_STATE),
+  analyzeSystemOptimal: () => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_ANALYZE_OPTIMAL),
   onStreamStateChanged: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, state: StreamState) => {
       callback(state);
@@ -156,6 +182,8 @@ const api: ElShaddaiAPI = {
       ipcRenderer.removeListener(IPC_CHANNELS.STREAM_STATE_CHANGED, listener);
     };
   },
+  getCaptureSources: () => ipcRenderer.invoke(IPC_CHANNELS.CAPTURE_LIST_SOURCES),
+  getNetworkInterfaces: () => ipcRenderer.invoke(IPC_CHANNELS.NETWORK_LIST_INTERFACES),
 };
 
 contextBridge.exposeInMainWorld('elShaddaiAPI', api);

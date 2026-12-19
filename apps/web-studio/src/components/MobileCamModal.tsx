@@ -1,30 +1,45 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Power, Smartphone, X } from 'lucide-react';
-import type { CamServerInfo, TallyState } from '../types/ipc';
+import { Check, Plus, Power, Smartphone, X } from 'lucide-react';
+import type { Scene, SceneSource } from '@el-shaddai/database';
+import type { CamServerInfo, MobileCamInfo, TallyState } from '../types/ipc';
+import { getMobileCamStream, subscribeMobileStreams } from '../utils/mobileCamStreams';
 import { BrandIcon } from './BrandIcon';
 
 interface MobileCamModalProps {
   isOpen: boolean;
   onClose: () => void;
   serverInfo: CamServerInfo;
+  scenes: Scene[];
+  defaultSceneId: number | null;
   onStartServer: () => Promise<void>;
   onStopServer: () => Promise<void>;
   onSetTally: (camId: string, tally: TallyState) => Promise<void>;
+  onAddToScene: (sceneId: number, cam: MobileCamInfo) => Promise<void>;
 }
 
 export const MobileCamModal: React.FC<MobileCamModalProps> = ({
   isOpen,
   onClose,
   serverInfo,
+  scenes,
+  defaultSceneId,
   onStartServer,
   onStopServer,
   onSetTally,
+  onAddToScene,
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
-  const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
-  const wsRef = useRef<WebSocket | null>(null);
+  const [targetSceneId, setTargetSceneId] = useState<number | null>(defaultSceneId);
+  const [addingCamId, setAddingCamId] = useState<string | null>(null);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    setTargetSceneId((prev) => {
+      if (prev && scenes.some((s) => s.id === prev)) return prev;
+      return defaultSceneId ?? scenes[0]?.id ?? null;
+    });
+  }, [defaultSceneId, scenes]);
 
   useEffect(() => {
     if (!serverInfo.running || !serverInfo.url) {
@@ -38,68 +53,10 @@ export const MobileCamModal: React.FC<MobileCamModalProps> = ({
     }).then(setQrDataUrl);
   }, [serverInfo.running, serverInfo.url]);
 
-  // Connect studio WebSocket to receive WebRTC streams from mobile cams
   useEffect(() => {
-    if (!isOpen || !serverInfo.running || !serverInfo.wsUrl) return;
-
-    const ws = new WebSocket(serverInfo.wsUrl);
-    wsRef.current = ws;
-
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: 'register-studio' }));
-    };
-
-    ws.onmessage = async (event) => {
-      const msg = JSON.parse(event.data as string);
-
-      if (msg.type === 'offer' && msg.camId && msg.offer) {
-        const camId = String(msg.camId);
-        peersRef.current.get(camId)?.close();
-
-        const pc = new RTCPeerConnection();
-        peersRef.current.set(camId, pc);
-
-        pc.ontrack = (trackEvent) => {
-          const stream = trackEvent.streams[0];
-          if (stream) {
-            setRemoteStreams((prev) => ({ ...prev, [camId]: stream }));
-          }
-        };
-
-        pc.onicecandidate = (iceEvent) => {
-          if (iceEvent.candidate) {
-            ws.send(
-              JSON.stringify({
-                type: 'ice-candidate',
-                camId,
-                target: 'cam',
-                candidate: iceEvent.candidate,
-              })
-            );
-          }
-        };
-
-        await pc.setRemoteDescription(new RTCSessionDescription(msg.offer));
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        ws.send(JSON.stringify({ type: 'answer', camId, answer }));
-      } else if (msg.type === 'ice-candidate' && msg.camId && msg.candidate) {
-        const pc = peersRef.current.get(String(msg.camId));
-        if (pc) {
-          await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
-        }
-      }
-    };
-
-    return () => {
-      ws.close();
-      wsRef.current = null;
-      for (const pc of peersRef.current.values()) {
-        pc.close();
-      }
-      peersRef.current.clear();
-    };
-  }, [isOpen, serverInfo.running, serverInfo.wsUrl]);
+    if (!isOpen) return;
+    return subscribeMobileStreams(() => setTick((n) => n + 1));
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -135,12 +92,22 @@ export const MobileCamModal: React.FC<MobileCamModalProps> = ({
                 <div className="rounded-xl bg-white p-2.5 shadow-glow-cyan">
                   <img src={qrDataUrl} alt="QR Cámara Móvil" className="h-44 w-44" />
                 </div>
-                <div className="mt-3 text-center">
-                  <div className="text-[11px] uppercase tracking-wider text-slate-400">
-                    URL Local LAN
+                <div className="mt-3 text-center space-y-1.5">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                      Cámara Móvil (QR)
+                    </div>
+                    <div className="select-all font-mono text-xs font-bold text-accent-cyan">
+                      {serverInfo.url}
+                    </div>
                   </div>
-                  <div className="mt-0.5 select-all font-mono text-xs font-bold text-accent-cyan">
-                    {serverInfo.url}
+                  <div className="border-t border-surface-gray/30 pt-1.5">
+                    <div className="text-[10px] uppercase tracking-wider text-accent-gold">
+                      Proyector Remoto en Red (TV / Navegador)
+                    </div>
+                    <div className="select-all font-mono text-[11px] font-semibold text-text-pure">
+                      {serverInfo.url}/projector
+                    </div>
                   </div>
                 </div>
               </>
@@ -167,11 +134,26 @@ export const MobileCamModal: React.FC<MobileCamModalProps> = ({
 
           {/* Right: Connected Mobile Cams + Tally */}
           <div className="col-span-12 flex flex-col rounded-2xl border border-surface-gray/40 bg-slate-900/70 p-4 md:col-span-7">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="font-heading text-xs font-bold uppercase tracking-wider text-text-pure">
                 Cámaras Conectadas ({serverInfo.cams.length})
               </span>
-              <span className="text-[11px] text-accent-gold">Control Tally en Vivo</span>
+              {scenes.length > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-slate-400">Escena destino:</span>
+                  <select
+                    value={targetSceneId ?? ''}
+                    onChange={(e) => setTargetSceneId(Number(e.target.value))}
+                    className="rounded-lg border border-surface-gray/60 bg-midnight px-2 py-1 text-xs text-text-pure outline-none focus:border-accent-cyan"
+                  >
+                    {scenes.map((scene) => (
+                      <option key={scene.id} value={scene.id}>
+                        {scene.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
             {serverInfo.cams.length === 0 ? (
@@ -181,18 +163,66 @@ export const MobileCamModal: React.FC<MobileCamModalProps> = ({
             ) : (
               <div className="space-y-3 overflow-y-auto max-h-72 pr-1">
                 {serverInfo.cams.map((cam) => {
-                  const stream = remoteStreams[cam.id];
+                  const stream = getMobileCamStream(cam.id);
+                  const targetScene = scenes.find((s) => s.id === targetSceneId);
+                  let alreadyInScene = false;
+                  if (targetScene?.sources_json) {
+                    try {
+                      const parsed = JSON.parse(targetScene.sources_json) as SceneSource[];
+                      alreadyInScene =
+                        Array.isArray(parsed) &&
+                        parsed.some(
+                          (src) =>
+                            src.type === 'mobile-cam' &&
+                            (src.captureSourceId === cam.id || src.deviceId === cam.id)
+                        );
+                    } catch {
+                      alreadyInScene = false;
+                    }
+                  }
+
                   return (
                     <div
                       key={cam.id}
                       className="rounded-xl border border-surface-gray/50 bg-midnight/90 p-3"
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="text-sm font-semibold text-text-pure">{cam.name}</div>
                           <div className="text-[10px] text-slate-400">ID: {cam.id}</div>
                         </div>
-                        <div className="flex gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {targetSceneId != null && (
+                            <button
+                              type="button"
+                              disabled={alreadyInScene || addingCamId === cam.id}
+                              onClick={async () => {
+                                setAddingCamId(cam.id);
+                                try {
+                                  await onAddToScene(targetSceneId, cam);
+                                } finally {
+                                  setAddingCamId(null);
+                                }
+                              }}
+                              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                                alreadyInScene
+                                  ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                                  : 'bg-accent-blue text-text-pure hover:bg-accent-blue/90'
+                              }`}
+                            >
+                              {alreadyInScene ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5" />
+                                  En {targetScene?.name}
+                                </>
+                              ) : (
+                                <>
+                                  <Plus className="h-3.5 w-3.5" />
+                                  Enviar a Escena
+                                </>
+                              )}
+                            </button>
+                          )}
                           {(['off', 'preview', 'program'] as TallyState[]).map((t) => (
                             <button
                               key={t}

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@el-shaddai/database": "workspace:*",
+    "selfsigned": "^5.5.0",
     "ws": "^8.18.1"
   },
   "devDependencies": {

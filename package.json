@@ -10,6 +10,7 @@
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "db:seed": "pnpm --filter @el-shaddai/database seed",
+    "analyze-pc": "node scripts/analyze-pc.mjs",
     "package:win": "pnpm build && pnpm --filter @el-shaddai/desktop package:win",
     "package:linux": "pnpm build && pnpm --filter @el-shaddai/desktop package:linux"
   },

@@ -35,13 +35,16 @@ export interface Hymn {
 
 export interface SceneSource {
   id: string;
-  type: 'camera' | 'webview' | 'image' | 'overlay' | 'screen';
+  type: 'camera' | 'webview' | 'image' | 'overlay' | 'screen' | 'projector' | 'mobile-cam';
   label: string;
   x: number;
   y: number;
   width: number;
   height: number;
   visible: boolean;
+  deviceId?: string;
+  captureSourceId?: string;
+  url?: string;
 }
 
 export type TransitionType = 'cut' | 'fade' | 'stinger';
@@ -53,6 +56,14 @@ export interface Scene {
   sources_json: string;
   transition_type: TransitionType;
   transition_ms: number;
+}
+
+export interface SceneInput {
+  name: string;
+  sort_order?: number;
+  sources_json?: string;
+  transition_type?: TransitionType;
+  transition_ms?: number;
 }
 
 export interface LowerThird {
