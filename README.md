@@ -100,5 +100,5 @@ pnpm package:linux
 
 ## Descarga del Instalador y Vista Web
 
-- **Instalador Windows (64-bit, `.exe`):** [Descargar El Shaddai Gran Visión v0.1.0 Setup](http://162.35.162.66/el-shaddai/El-Shaddai-Gran-Vision-0.1.0-Setup.exe)
-- **Vista Web Preview en Línea:** [http://162.35.162.66/el-shaddai/](http://162.35.162.66/el-shaddai/)
+- **Instalador Windows (64-bit, `.exe`):** [Descargar El Shaddai Gran Visión v0.1.0 Setup](https://saul-brobot.duckdns.org/el-shaddai/El-Shaddai-Gran-Vision-0.1.0-Setup.exe)
+- **Vista Web Preview en Línea:** [https://saul-brobot.duckdns.org/el-shaddai/](https://saul-brobot.duckdns.org/el-shaddai/)
