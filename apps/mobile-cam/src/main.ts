@@ -8,6 +8,7 @@ const camNameInput = document.getElementById('cam-name') as HTMLInputElement;
 const btnConnect = document.getElementById('btn-connect') as HTMLButtonElement;
 const btnMic = document.getElementById('btn-mic') as HTMLButtonElement;
 const btnFlip = document.getElementById('btn-flip') as HTMLButtonElement;
+const qualitySelect = document.getElementById('quality-select') as HTMLSelectElement;
 
 let facingMode: 'environment' | 'user' = 'environment';
 let micEnabled = false;
@@ -23,6 +24,13 @@ function setTally(state: TallyState): void {
     state === 'program' ? 'AL AIRE' : state === 'preview' ? 'PREVIEW' : 'STANDBY';
 }
 
+function getQualityConfig() {
+  const q = qualitySelect?.value || '720';
+  if (q === '540') return { width: 960, height: 540, bitrate: 2_500_000 };
+  if (q === '1080') return { width: 1920, height: 1080, bitrate: 7_500_000 };
+  return { width: 1280, height: 720, bitrate: 4_500_000 };
+}
+
 async function startCamera(): Promise<void> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('La cámara requiere HTTPS. Acepta el certificado de seguridad.');
@@ -30,6 +38,7 @@ async function startCamera(): Promise<void> {
   if (stream) {
     stream.getTracks().forEach((t) => t.stop());
   }
+  const q = getQualityConfig();
   const audioConstraint = micEnabled
     ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     : false;
@@ -37,15 +46,15 @@ async function startCamera(): Promise<void> {
     stream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode,
-        width: { ideal: 1920, min: 1280 },
-        height: { ideal: 1080, min: 720 },
+        width: { ideal: q.width, min: q.width >= 1280 ? 1280 : 960 },
+        height: { ideal: q.height, min: q.height >= 720 ? 720 : 540 },
         frameRate: { ideal: 30, max: 30 },
       },
       audio: audioConstraint,
     });
   } catch {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
       audio: audioConstraint,
     });
   }
@@ -94,7 +103,7 @@ async function connectToStudio(): Promise<void> {
 
 async function createAndSendOffer(): Promise<void> {
   pc?.close();
-  pc = new RTCPeerConnection();
+  pc = new RTCPeerConnection({ iceServers: [] });
   if (stream) {
     for (const track of stream.getTracks()) {
       if ('contentHint' in track) {
@@ -106,9 +115,23 @@ async function createAndSendOffer(): Promise<void> {
         if (!params.encodings || params.encodings.length === 0) {
           params.encodings = [{}];
         }
-        params.encodings[0]!.maxBitrate = 6_000_000;
+        params.encodings[0]!.maxBitrate = getQualityConfig().bitrate;
+        params.encodings[0]!.maxFramerate = 30;
+        params.encodings[0]!.scaleResolutionDownBy = 1.0;
         params.degradationPreference = 'maintain-resolution';
         sender.setParameters(params).catch(() => undefined);
+      }
+    }
+    const caps = RTCRtpReceiver.getCapabilities?.('video');
+    if (caps?.codecs) {
+      const h264 = caps.codecs.filter((c) => c.mimeType.toLowerCase() === 'video/h264');
+      const others = caps.codecs.filter((c) => c.mimeType.toLowerCase() !== 'video/h264');
+      if (h264.length > 0) {
+        for (const t of pc.getTransceivers()) {
+          if (t.sender?.track?.kind === 'video' && 'setCodecPreferences' in t) {
+            t.setCodecPreferences([...h264, ...others]);
+          }
+        }
       }
     }
   }
@@ -153,6 +176,13 @@ btnMic.addEventListener('click', async () => {
 
 btnFlip.addEventListener('click', async () => {
   facingMode = facingMode === 'environment' ? 'user' : 'environment';
+  await startCamera();
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    await createAndSendOffer();
+  }
+});
+
+qualitySelect?.addEventListener('change', async () => {
   await startCamera();
   if (ws && ws.readyState === WebSocket.OPEN) {
     await createAndSendOffer();

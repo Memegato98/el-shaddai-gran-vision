@@ -93,12 +93,16 @@
         border: 1px solid rgba(71, 85, 105, 0.45);
         z-index: 20;
       }
-      button, input {
+      button, input, select {
         border: 1px solid rgba(71, 85, 105, 0.8);
         border-radius: 10px;
         padding: 9px 13px;
         font-size: 14px;
         font-weight: 600;
+      }
+      select {
+        background: rgba(11, 19, 43, 0.9);
+        color: #FFFFFF;
       }
       input {
         background: rgba(11, 19, 43, 0.9);
@@ -161,6 +165,11 @@
       <video id="local-video" autoplay playsinline muted></video>
       <div class="controls">
         <input id="cam-name" type="text" value="Cámara Móvil 1" placeholder="Nombre cámara" />
+        <select id="quality-select" title="Calidad de video">
+          <option value="540">540p</option>
+          <option value="720" selected>720p</option>
+          <option value="1080">1080p</option>
+        </select>
         <button id="btn-connect" type="button">Conectar</button>
         <button id="btn-mic" type="button" class="secondary">Mic: Off</button>
         <button id="btn-flip" type="button" class="secondary">Voltear</button>

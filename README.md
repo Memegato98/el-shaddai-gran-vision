@@ -1,6 +1,15 @@
-# El Shaddai Gran Visión
+# El Shaddai Gran Visión v2.0.0 (Nativo sobre OBS Studio)
 
-Suite todo-en-uno de transmisión en vivo y proyección diseñada específicamente para iglesias, con arquitectura **Web-first** empaquetada para escritorio (Windows y Linux) mediante **Electron**.
+Suite de transmisión en vivo y proyección para iglesias construida directamente sobre el motor nativo **OBS Studio `33.0.3` (C++/Qt6)** con el plugin integrado **`el-shaddai-studio`**.
+
+- **Descarga Oficial Windows (x64):** [ElShaddaiGranVision-2.0.0-Setup-x64.exe](https://saul-brobot.duckdns.org/el-shaddai/ElShaddaiGranVision-2.0.0-Setup-x64.exe)
+- **Página de Descarga:** [https://saul-brobot.duckdns.org/el-shaddai/](https://saul-brobot.duckdns.org/el-shaddai/)
+- **Versión anterior (Electron):** etiqueta `v0.1.0-electron` en la rama `main`.
+
+### Novedades de v2.0.0 (`v2-obs-native`)
+- **Panel nativo `El Shaddai — Culto en Vivo` (5 pestañas):** `En Vivo` (Orden del Culto + Temporizador con tamaño y 6 posiciones), `Biblias` (62,195 versículos + editor independiente), `Himnario` (399 himnos + importador de letras), `Títulos / Avisos` (Lower Thirds con colores/animaciones, Cintillo/Ticker y Cola de Peticiones con QR público) y `QR / Red` (Cámara QR HTTPS `:4175` + Estilo visual).
+- **Peticiones en cualquier red:** formulario público en `https://saul-brobot.duckdns.org/peticiones` sincronizado automáticamente con cabina.
+- **Atajos de teclado nativos de OBS** y tema corporativo **El Shaddai Midnight** (`ElShaddai.ovt`).
 
 ---
 

@@ -1,0 +1,51 @@
+@OBSThemeMeta {
+    name: 'El Shaddai Gran Vision';
+    id: 'com.elshaddai.Midnight';
+    extends: 'com.obsproject.Yami';
+    author: 'El Shaddai Gran Vision';
+    dark: 'true';
+}
+
+@OBSThemeVars {
+    --grey1: rgb(71, 85, 105);
+    --grey2: rgb(148, 163, 184);
+    --grey3: rgb(100, 116, 139);
+    --grey4: rgb(30, 41, 59);
+    --grey5: rgb(19, 34, 74);
+    --grey6: rgb(11, 19, 43);
+    --grey7: rgb(15, 23, 42);
+    --grey8: rgb(11, 19, 43);
+
+    --bg_window: rgb(11, 19, 43);
+    --bg_base: rgb(15, 23, 42);
+    --bg_preview: rgb(8, 14, 32);
+
+    --primary: rgb(0, 163, 255);
+    --primary_light: rgb(0, 229, 255);
+    --primary_dark: rgb(19, 34, 74);
+
+    --accent_gold: rgb(212, 175, 55);
+    --text_primary: rgb(255, 255, 255);
+}
+
+QMainWindow, QDialog {
+    background-color: var(--bg_window);
+    color: var(--text_primary);
+}
+
+QDockWidget::title {
+    background-color: var(--primary_dark);
+    border-bottom: 1px solid var(--grey1);
+    color: var(--primary_light);
+    font-weight: bold;
+}
+
+QPushButton[themeID="liveButton"], QPushButton#streamButton:checked {
+    background-color: rgb(220, 38, 38);
+    border-color: rgb(239, 68, 68);
+}
+
+QTabBar::tab:selected {
+    border-bottom: 2px solid var(--primary_light);
+    color: var(--primary_light);
+}

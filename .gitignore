@@ -22,3 +22,6 @@ packages/database/data/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# OBS Studio upstream & build outputs (source customizations mirrored in obs-native/)
+obs-core/

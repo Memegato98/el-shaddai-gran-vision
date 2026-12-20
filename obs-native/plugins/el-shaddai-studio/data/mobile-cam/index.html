@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0B132B" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>El Shaddai — Cámara Móvil</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: #0B132B;
+        color: #FFFFFF;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      #tally-border {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        border: 6px solid transparent;
+        z-index: 30;
+        transition: border-color 0.2s ease;
+      }
+      #tally-border.program { border-color: #EF4444; }
+      #tally-border.preview { border-color: #00E5FF; }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
+        background: rgba(11, 19, 43, 0.92);
+        border-bottom: 1px solid rgba(71, 85, 105, 0.5);
+        z-index: 20;
+        flex-shrink: 0;
+      }
+      #tally-badge {
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        background: #334155;
+        white-space: nowrap;
+      }
+      #tally-badge.program { background: #EF4444; color: #FFFFFF; }
+      #tally-badge.preview { background: #00E5FF; color: #0B132B; }
+      main {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #000;
+        overflow: hidden;
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+      .controls {
+        position: absolute;
+        bottom: max(14px, env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+        width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+        max-width: 460px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 8px;
+        border-radius: 14px;
+        background: rgba(11, 19, 43, 0.72);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(71, 85, 105, 0.45);
+        z-index: 20;
+      }
+      button, input, select {
+        border: 1px solid rgba(71, 85, 105, 0.8);
+        border-radius: 10px;
+        padding: 9px 13px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      select {
+        background: rgba(11, 19, 43, 0.9);
+        color: #FFFFFF;
+      }
+      input {
+        background: rgba(11, 19, 43, 0.9);
+        color: #FFFFFF;
+        flex: 1 1 140px;
+        min-width: 120px;
+      }
+      button {
+        background: #00A3FF;
+        color: #FFFFFF;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button.secondary {
+        background: rgba(11, 19, 43, 0.85);
+        color: #00E5FF;
+      }
+      @media (orientation: landscape) and (max-height: 540px) {
+        #tally-border {
+          border-width: 5px;
+        }
+        header {
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+          background: linear-gradient(to bottom, rgba(11, 19, 43, 0.88) 0%, rgba(11, 19, 43, 0.45) 70%, transparent 100%);
+          border-bottom: none;
+        }
+        .controls {
+          bottom: max(10px, env(safe-area-inset-bottom));
+          width: auto;
+          max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
+          flex-wrap: nowrap;
+          gap: 8px;
+          padding: 6px 8px;
+        }
+        button, input {
+          padding: 7px 12px;
+          font-size: 13px;
+        }
+        input {
+          width: 150px;
+          flex: 0 1 150px;
+        }
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-B3nNG2qn.js"></script>
+  </head>
+  <body>
+    <div id="tally-border"></div>
+    <header>
+      <div>
+        <div style="font-weight: 700; font-size: 14px;">EL SHADDAI CAM</div>
+        <div id="status-text" style="font-size: 11px; color: #94A3B8;">Desconectado</div>
+      </div>
+      <div id="tally-badge">STANDBY</div>
+    </header>
+    <main>
+      <video id="local-video" autoplay playsinline muted></video>
+      <div class="controls">
+        <input id="cam-name" type="text" value="Cámara Móvil 1" placeholder="Nombre cámara" />
+        <select id="quality-select" title="Calidad de video">
+          <option value="540">540p</option>
+          <option value="720" selected>720p</option>
+          <option value="1080">1080p</option>
+        </select>
+        <button id="btn-connect" type="button">Conectar</button>
+        <button id="btn-mic" type="button" class="secondary">Mic: Off</button>
+        <button id="btn-flip" type="button" class="secondary">Voltear</button>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "El Shaddai Mobile Cam",
+  "short_name": "ElShaddai Cam",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0B132B",
+  "theme_color": "#0B132B",
+  "orientation": "landscape"
+}
